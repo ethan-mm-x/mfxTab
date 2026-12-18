@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="百度贴吧">
+  <rect width="96" height="96" rx="20" fill="#2B7FFF"/>
+  <text
+    x="48"
+    y="62"
+    text-anchor="middle"
+    font-size="44"
+    font-weight="700"
+    fill="#FFFFFF"
+    font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif"
+  >贴</text>
+</svg>

@@ -3,7 +3,10 @@
 
   const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
   const ORDER_KEY = "mfxTab.linkOrder.v1";
+  const LINK_MIGRATE_KEY = "mfxTab.linkMigrate.v2";
   const DRAG_THRESHOLD = 6;
+  /** 从热搜榜并回常用时，清掉误删记录并补进顺序 */
+  const RESTORED_LINK_IDS = ["zhihu", "juejin", "tieba"];
 
   const clockEl = document.getElementById("clock");
   const dateEl = document.getElementById("date");
@@ -112,7 +115,23 @@
     });
   }
 
+  function migrateRestoredLinks() {
+    if (localStorage.getItem(LINK_MIGRATE_KEY) === "1") return;
+    const store = readLinkStore();
+    const restore = new Set(RESTORED_LINK_IDS);
+    const removed = store.removed.filter((id) => !restore.has(id));
+    const order = store.order.slice();
+    RESTORED_LINK_IDS.forEach((id) => {
+      if (links.some((item) => item.id === id) && !order.includes(id)) {
+        order.push(id);
+      }
+    });
+    writeLinkStore({ order, removed });
+    localStorage.setItem(LINK_MIGRATE_KEY, "1");
+  }
+
   function orderedLinks() {
+    migrateRestoredLinks();
     const { order, removed } = readLinkStore();
     const removedSet = new Set(removed);
     const visible = links.filter((item) => !removedSet.has(item.id));
@@ -344,6 +363,53 @@
     endDrag();
   }
 
+  function createLinkTile(item) {
+    const li = document.createElement("li");
+    li.dataset.id = item.id;
+    li.className = "links__item";
+
+    const a = document.createElement("a");
+    a.className = "link-tile";
+    a.href = item.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.draggable = false;
+
+    const icon = document.createElement("span");
+    icon.className = "link-tile__icon";
+    if (item.icon) {
+      icon.classList.add("has-image");
+      const img = document.createElement("img");
+      img.src = item.icon;
+      img.alt = "";
+      img.decoding = "async";
+      img.draggable = false;
+      icon.appendChild(img);
+    } else {
+      icon.textContent = glyphFor(item.name);
+      if (item.color) {
+        icon.style.setProperty("--tile-a", item.color[0]);
+        icon.style.setProperty("--tile-b", item.color[1]);
+      }
+    }
+
+    const name = document.createElement("span");
+    name.className = "link-tile__name";
+    name.textContent = item.name;
+
+    a.addEventListener("click", (event) => {
+      if (suppressClick) {
+        event.preventDefault();
+        suppressClick = false;
+      }
+    });
+
+    a.append(icon, name);
+    li.appendChild(a);
+    bindDrag(li);
+    return li;
+  }
+
   function renderLinks() {
     endDrag();
     closeLinkMenu();
@@ -354,39 +420,7 @@
 
     gridEl.innerHTML = "";
     items.forEach((item) => {
-      const li = document.createElement("li");
-      li.dataset.id = item.id;
-      li.className = "links__item";
-
-      const a = document.createElement("a");
-      a.className = "link-tile";
-      a.href = item.url;
-      a.rel = "noopener noreferrer";
-      a.draggable = false;
-
-      const icon = document.createElement("span");
-      icon.className = "link-tile__icon";
-      icon.textContent = glyphFor(item.name);
-      if (item.color) {
-        icon.style.setProperty("--tile-a", item.color[0]);
-        icon.style.setProperty("--tile-b", item.color[1]);
-      }
-
-      const name = document.createElement("span");
-      name.className = "link-tile__name";
-      name.textContent = item.name;
-
-      a.addEventListener("click", (event) => {
-        if (suppressClick) {
-          event.preventDefault();
-          suppressClick = false;
-        }
-      });
-
-      a.append(icon, name);
-      li.appendChild(a);
-      bindDrag(li);
-      gridEl.appendChild(li);
+      gridEl.appendChild(createLinkTile(item));
     });
   }
 

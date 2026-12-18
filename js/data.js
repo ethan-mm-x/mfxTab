@@ -1,4 +1,12 @@
-/** @typedef {{ id: string; name: string; url: string; color?: [string, string] }} QuickLink */
+/**
+ * @typedef {{
+ *   id: string;
+ *   name: string;
+ *   url: string;
+ *   color?: [string, string];
+ *   icon?: string;
+ * }} QuickLink
+ */
 
 /** @type {QuickLink[]} */
 window.MFXTAB_LINKS = [
@@ -6,6 +14,7 @@ window.MFXTAB_LINKS = [
     id: "baidu",
     name: "百度",
     url: "https://www.baidu.com/",
+    icon: "icons/sites/baidu.png",
     color: ["#cfe8ff", "#5b9cf5"],
   },
   {
@@ -15,16 +24,67 @@ window.MFXTAB_LINKS = [
     color: ["#ffd0dc", "#fb7299"],
   },
   {
-    id: "zhihu",
-    name: "知乎",
-    url: "https://www.zhihu.com/",
-    color: ["#cfe4ff", "#0084ff"],
+    id: "gtranslate",
+    name: "谷歌翻译",
+    url: "https://translate.google.com/",
+    icon: "icons/sites/gtranslate.png",
+    color: ["#d4ecff", "#4e6ef2"],
+  },
+  {
+    id: "doubao",
+    name: "豆包",
+    url: "https://www.doubao.com/chat/",
+    icon: "icons/sites/doubao.png",
+    color: ["#ffd0d8", "#ff5a6a"],
+  },
+  {
+    id: "chatgpt",
+    name: "ChatGPT",
+    url: "https://chatgpt.com/",
+    icon: "icons/sites/chatgpt.png",
+    color: ["#e8e8e8", "#10a37f"],
+  },
+  {
+    id: "deepseek",
+    name: "DeepSeek",
+    url: "https://chat.deepseek.com/",
+    icon: "icons/sites/deepseek.png",
+    color: ["#dce8ff", "#4d6bfe"],
+  },
+  {
+    id: "gmail",
+    name: "谷歌邮箱",
+    url: "https://mail.google.com/",
+    icon: "icons/sites/gmail.png",
+    color: ["#ffe0d4", "#ea4335"],
   },
   {
     id: "github",
     name: "GitHub",
     url: "https://github.com/",
+    icon: "icons/sites/github.png",
     color: ["#e8e8e8", "#8a8a8a"],
+  },
+  {
+    id: "zhihu",
+    name: "知乎",
+    url: "https://www.zhihu.com/follow",
+    icon: "icons/sites/zhihu.png",
+    color: ["#1e80ff", "#0066ff"],
+  },
+  {
+    id: "juejin",
+    name: "掘金",
+    url: "https://juejin.cn/hot/articles",
+    icon: "icons/sites/juejin.svg",
+    color: ["#1e80ff", "#1a66ff"],
+  },
+  {
+    id: "tieba",
+    name: "百度贴吧",
+    url: "https://tieba.baidu.com/",
+    icon: "icons/sites/tieba.svg",
+    color: ["#2b7fff", "#1a5cff"],
   },
   {
     id: "notion",
@@ -39,34 +99,17 @@ window.MFXTAB_LINKS = [
     color: ["#d8f0c8", "#00b51d"],
   },
   {
-    id: "juejin",
-    name: "掘金",
-    url: "https://juejin.cn/",
-    color: ["#cfe8ff", "#1e80ff"],
-  },
-  {
     id: "weibo",
     name: "微博",
     url: "https://weibo.com/",
     color: ["#ffd4c8", "#ff8200"],
   },
   {
-    id: "translate",
-    name: "翻译",
-    url: "https://fanyi.baidu.com/",
-    color: ["#d4ecff", "#4e6ef2"],
-  },
-  {
     id: "maps",
-    name: "地图",
-    url: "https://map.baidu.com/",
-    color: ["#d8f5d0", "#34a853"],
-  },
-  {
-    id: "mail",
-    name: "邮箱",
-    url: "https://mail.qq.com/",
-    color: ["#dce8ff", "#2684ff"],
+    name: "高德地图",
+    url: "https://www.amap.com/",
+    icon: "icons/sites/amap.png",
+    color: ["#d4ecff", "#0091ff"],
   },
   {
     id: "music",

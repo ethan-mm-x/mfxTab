@@ -39,7 +39,9 @@ mfxTab/
 │   ├── holidays.js    # 静态放假安排与即将到来的假日
 │   ├── newtab.js      # 时钟、搜索、链接拖拽
 │   └── cards.js       # 可变尺寸卡片网格与右键菜单
-├── icons/             # 扩展图标 16 / 48 / 128
+├── icons/
+│   ├── icon16/48/128  # 扩展图标
+│   └── sites/         # 站点图标
 └── README.md
 ```
 
