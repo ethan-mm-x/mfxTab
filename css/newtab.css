@@ -589,6 +589,88 @@ body.is-card-dragging {
   color: var(--ink-muted);
 }
 
+.card--workday {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 14px 12px;
+}
+
+.card--workday .card__title {
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+}
+
+.workday-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-height: 0;
+  justify-content: center;
+}
+
+.workday-label {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.workday-clock {
+  margin: 0;
+  font-family: var(--font-clock);
+  font-size: clamp(1.6rem, 3.2vw, 2.2rem);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: #2f2935;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.workday-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.workday-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 250, 246, 0.45);
+  border: 1px solid rgba(90, 70, 80, 0.1);
+}
+
+.workday-metric__name {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.workday-metric__value-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.workday-metric__value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #2f2935;
+}
+
+.workday-metric__unit {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
 .card--hotsearch {
   display: flex;
   flex-direction: column;

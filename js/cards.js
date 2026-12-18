@@ -10,12 +10,16 @@
   /** 热搜固定 3×2：更宽的榜单阅读面 */
   const HOTSEARCH_SIZES = ["3x2"];
   const DEFAULT_HOTSEARCH_SIZE = "3x2";
+  /** 下班倒计时固定 3×2：主计时 + 底栏两格 */
+  const WORKDAY_SIZES = ["3x2"];
+  const DEFAULT_WORKDAY_SIZE = "3x2";
   /** 新增卡片默认类型；后续可在菜单一级扩展类型选择 */
   const DEFAULT_NEW_TYPE = "blank";
   const TYPES = [
     { id: "blank", title: "卡片", body: "自定义卡片 · 后续扩展" },
     { id: "weather", title: "天气", body: "城市天气 · 即将接入" },
     { id: "countdown", title: "倒计时", body: "距离下一件事" },
+    { id: "workday", title: "下班", body: "下班倒计时 · 发薪 · 周五" },
     { id: "hotsearch", title: "热搜", body: "百度 · 微博 · 抖音" },
     { id: "memo", title: "备忘", body: "随手记一点想法" },
   ];
@@ -24,6 +28,8 @@
   let hotsearchSource = "baidu";
   /** @type {WeakMap<HTMLElement, number>} */
   const hotsearchTokens = new WeakMap();
+  /** @type {number|null} */
+  let workdayTimer = null;
 
   const boardEl = document.getElementById("card-board");
   if (!boardEl) return;
@@ -70,12 +76,15 @@
     if (typeof raw.id !== "string" || !raw.id) return null;
     if (!isValidType(raw.type) || !isValidSize(raw.size)) return null;
     let size = raw.size;
-    // 倒计时固定 2x2；热搜固定 3x2
+    // 倒计时固定 2x2；热搜 / 下班固定 3x2
     if (raw.type === "countdown" && size !== DEFAULT_COUNTDOWN_SIZE) {
       size = DEFAULT_COUNTDOWN_SIZE;
     }
     if (raw.type === "hotsearch" && size !== DEFAULT_HOTSEARCH_SIZE) {
       size = DEFAULT_HOTSEARCH_SIZE;
+    }
+    if (raw.type === "workday" && size !== DEFAULT_WORKDAY_SIZE) {
+      size = DEFAULT_WORKDAY_SIZE;
     }
     return { id: raw.id, type: raw.type, size };
   }
@@ -205,12 +214,25 @@
         renderBoard();
       })
     );
+    menu.appendChild(
+      makeMenuButton("新增下班", () => {
+        cards.push({
+          id: uid(),
+          type: "workday",
+          size: DEFAULT_WORKDAY_SIZE,
+        });
+        saveCards(cards);
+        closeMenu();
+        renderBoard();
+      })
+    );
     placeMenu(menuAnchor.x, menuAnchor.y);
   }
 
   function sizesForType(type) {
     if (type === "countdown") return COUNTDOWN_SIZES;
     if (type === "hotsearch") return HOTSEARCH_SIZES;
+    if (type === "workday") return WORKDAY_SIZES;
     return SIZES;
   }
 
@@ -250,7 +272,11 @@
     menuEl.className = "ctx-menu";
     menuEl.setAttribute("role", "menu");
 
-    if (card.type !== "countdown" && card.type !== "hotsearch") {
+    if (
+      card.type !== "countdown" &&
+      card.type !== "hotsearch" &&
+      card.type !== "workday"
+    ) {
       menuEl.appendChild(makeMenuLabel("调整尺寸"));
       sizesForType(card.type).forEach((size) => {
         const label = size === card.size ? `${size} · 当前` : size;
@@ -636,9 +662,100 @@
     loadHotsearchInto(article, hotsearchSource);
   }
 
+  function stopWorkdayTimer() {
+    if (workdayTimer != null) {
+      clearInterval(workdayTimer);
+      workdayTimer = null;
+    }
+  }
+
+  function applyWorkdaySnapshot(article, snap) {
+    const labelEl = article.querySelector(".workday-label");
+    const clockEl = article.querySelector(".workday-clock");
+    const paydayEl = article.querySelector('[data-metric="payday"] .workday-metric__value');
+    const fridayEl = article.querySelector('[data-metric="friday"] .workday-metric__value');
+    if (labelEl) labelEl.textContent = snap.label;
+    if (clockEl) clockEl.textContent = snap.clock;
+    if (paydayEl) paydayEl.textContent = String(snap.paydayDays);
+    if (fridayEl) fridayEl.textContent = String(snap.fridayDays);
+    article.dataset.phase = snap.phase;
+  }
+
+  function tickWorkdayCards() {
+    const api = window.MFXTAB_workday;
+    if (!api || typeof api.getSnapshot !== "function") return;
+    const snap = api.getSnapshot(new Date());
+    boardEl.querySelectorAll('.card[data-type="workday"]').forEach((article) => {
+      applyWorkdaySnapshot(article, snap);
+    });
+  }
+
+  function startWorkdayTimerIfNeeded() {
+    stopWorkdayTimer();
+    if (!cards.some((c) => c.type === "workday")) return;
+    tickWorkdayCards();
+    workdayTimer = window.setInterval(tickWorkdayCards, 1000);
+  }
+
+  function makeWorkdayMetric(key, name) {
+    const cell = document.createElement("div");
+    cell.className = "workday-metric";
+    cell.dataset.metric = key;
+
+    const nameEl = document.createElement("span");
+    nameEl.className = "workday-metric__name";
+    nameEl.textContent = name;
+
+    const valueWrap = document.createElement("div");
+    valueWrap.className = "workday-metric__value-wrap";
+
+    const valueEl = document.createElement("span");
+    valueEl.className = "workday-metric__value";
+    valueEl.textContent = "—";
+
+    const unitEl = document.createElement("span");
+    unitEl.className = "workday-metric__unit";
+    unitEl.textContent = "天";
+
+    valueWrap.append(valueEl, unitEl);
+    cell.append(nameEl, valueWrap);
+    return cell;
+  }
+
+  function renderWorkdayBody(article) {
+    const main = document.createElement("div");
+    main.className = "workday-main";
+
+    const label = document.createElement("p");
+    label.className = "workday-label";
+    label.textContent = "下班还有";
+
+    const clock = document.createElement("p");
+    clock.className = "workday-clock";
+    clock.setAttribute("aria-live", "polite");
+    clock.textContent = "00:00:00";
+
+    main.append(label, clock);
+
+    const metrics = document.createElement("div");
+    metrics.className = "workday-metrics";
+    metrics.append(
+      makeWorkdayMetric("payday", "发薪"),
+      makeWorkdayMetric("friday", "周五")
+    );
+
+    article.append(main, metrics);
+
+    const api = window.MFXTAB_workday;
+    if (api && typeof api.getSnapshot === "function") {
+      applyWorkdaySnapshot(article, api.getSnapshot(new Date()));
+    }
+  }
+
   function renderBoard() {
     endDrag();
     closeMenu();
+    stopWorkdayTimer();
     boardEl.innerHTML = "";
 
     cards.forEach((card) => {
@@ -647,6 +764,7 @@
       let extraClass = "";
       if (card.type === "countdown") extraClass = " card--countdown";
       else if (card.type === "hotsearch") extraClass = " card--hotsearch";
+      else if (card.type === "workday") extraClass = " card--workday";
       article.className = "card" + extraClass;
       article.dataset.id = card.id;
       article.dataset.type = card.type;
@@ -662,6 +780,8 @@
         renderCountdownBody(article);
       } else if (card.type === "hotsearch") {
         renderHotsearchBody(article);
+      } else if (card.type === "workday") {
+        renderWorkdayBody(article);
       } else {
         const body = document.createElement("p");
         body.className = "card__body";
@@ -672,6 +792,8 @@
       bindCardDrag(article);
       boardEl.appendChild(article);
     });
+
+    startWorkdayTimerIfNeeded();
   }
 
   function shouldKeepBrowserMenu(target) {
