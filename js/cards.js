@@ -1,0 +1,476 @@
+(function () {
+  "use strict";
+
+  const CARDS_KEY = "mfxTab.cards.v1";
+  const DRAG_THRESHOLD = 6;
+  const SIZES = ["1x1", "2x1", "2x2", "3x2"];
+  /** 新增卡片默认类型；后续可在菜单一级扩展类型选择 */
+  const DEFAULT_NEW_TYPE = "blank";
+  const TYPES = [
+    { id: "blank", title: "卡片", body: "自定义卡片 · 后续扩展", meta: "占位" },
+    { id: "weather", title: "天气", body: "城市天气 · 即将接入", meta: "占位" },
+    { id: "countdown", title: "倒计时", body: "距离下一件事", meta: "— 天" },
+    { id: "memo", title: "备忘", body: "随手记一点想法", meta: "本地草稿 · 即将支持" },
+  ];
+  let menuAnchor = { x: 0, y: 0 };
+
+  const boardEl = document.getElementById("card-board");
+  if (!boardEl) return;
+
+  /** @type {{ id: string; type: string; size: string }[]} */
+  let cards = [];
+  let menuEl = null;
+
+  /** @type {null | {
+   *   item: HTMLElement,
+   *   ghost: HTMLElement,
+   *   pointerId: number,
+   *   offsetX: number,
+   *   offsetY: number,
+   *   startX: number,
+   *   startY: number,
+   *   active: boolean,
+   *   moved: boolean
+   * }} */
+  let drag = null;
+
+  function uid() {
+    return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function defaultCards() {
+    return [
+      { id: "c_weather", type: "weather", size: "1x1" },
+      { id: "c_countdown", type: "countdown", size: "2x1" },
+      { id: "c_memo", type: "memo", size: "1x1" },
+    ];
+  }
+
+  function isValidSize(size) {
+    return SIZES.includes(size);
+  }
+
+  function isValidType(type) {
+    return TYPES.some((t) => t.id === type);
+  }
+
+  function normalizeCard(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (typeof raw.id !== "string" || !raw.id) return null;
+    if (!isValidType(raw.type) || !isValidSize(raw.size)) return null;
+    return { id: raw.id, type: raw.type, size: raw.size };
+  }
+
+  function loadCards() {
+    try {
+      const raw = localStorage.getItem(CARDS_KEY);
+      if (!raw) {
+        const seed = defaultCards();
+        saveCards(seed);
+        return seed;
+      }
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed?.cards) ? parsed.cards : null;
+      if (!list) return defaultCards();
+      const cleaned = list.map(normalizeCard).filter(Boolean);
+      return cleaned.length ? cleaned : defaultCards();
+    } catch {
+      return defaultCards();
+    }
+  }
+
+  function saveCards(list) {
+    localStorage.setItem(CARDS_KEY, JSON.stringify({ cards: list }));
+  }
+
+  function typeMeta(typeId) {
+    return TYPES.find((t) => t.id === typeId) || TYPES[0];
+  }
+
+  function persistOrderFromDom() {
+    const ids = Array.from(boardEl.querySelectorAll(".card"))
+      .map((el) => el.dataset.id)
+      .filter(Boolean);
+    const map = new Map(cards.map((c) => [c.id, c]));
+    cards = ids.map((id) => map.get(id)).filter(Boolean);
+    saveCards(cards);
+  }
+
+  function closeMenu() {
+    if (menuEl) {
+      menuEl.remove();
+      menuEl = null;
+    }
+  }
+
+  function placeMenu(x, y) {
+    if (!menuEl) return;
+    menuEl.style.left = "0px";
+    menuEl.style.top = "0px";
+    document.body.appendChild(menuEl);
+    const rect = menuEl.getBoundingClientRect();
+    const left = Math.min(x, window.innerWidth - rect.width - 8);
+    const top = Math.min(y, window.innerHeight - rect.height - 8);
+    menuEl.style.left = `${Math.max(8, left)}px`;
+    menuEl.style.top = `${Math.max(8, top)}px`;
+  }
+
+  function makeMenuButton(label, onClick, opts = {}) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className =
+      "ctx-menu__item" +
+      (opts.danger ? " is-danger" : "") +
+      (opts.submenu ? " has-submenu" : "");
+    btn.textContent = label;
+    if (opts.disabled) {
+      btn.disabled = true;
+      return btn;
+    }
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      onClick();
+    });
+    return btn;
+  }
+
+  function makeMenuLabel(text) {
+    const el = document.createElement("div");
+    el.className = "ctx-menu__label";
+    el.textContent = text;
+    return el;
+  }
+
+  function ensureMenu() {
+    if (menuEl) {
+      menuEl.innerHTML = "";
+      return menuEl;
+    }
+    menuEl = document.createElement("div");
+    menuEl.className = "ctx-menu";
+    menuEl.setAttribute("role", "menu");
+    return menuEl;
+  }
+
+  function showBoardRootMenu() {
+    const menu = ensureMenu();
+    menu.appendChild(
+      makeMenuButton("新增卡片", () => showBoardSizeMenu(), { submenu: true })
+    );
+    placeMenu(menuAnchor.x, menuAnchor.y);
+  }
+
+  function showBoardSizeMenu() {
+    const menu = ensureMenu();
+    menu.appendChild(
+      makeMenuButton("← 返回", () => showBoardRootMenu())
+    );
+    menu.appendChild(makeMenuLabel("选择尺寸"));
+    const group = document.createElement("div");
+    group.className = "ctx-menu__group";
+    SIZES.forEach((size) => {
+      group.appendChild(
+        makeMenuButton(size.replace("x", " × "), () => {
+          cards.push({ id: uid(), type: DEFAULT_NEW_TYPE, size });
+          saveCards(cards);
+          closeMenu();
+          renderBoard();
+        })
+      );
+    });
+    menu.appendChild(group);
+    placeMenu(menuAnchor.x, menuAnchor.y);
+  }
+
+  function openBoardMenu(clientX, clientY) {
+    closeMenu();
+    menuAnchor = { x: clientX, y: clientY };
+    showBoardRootMenu();
+  }
+
+  function openCardMenu(cardId, clientX, clientY) {
+    closeMenu();
+    const card = cards.find((c) => c.id === cardId);
+    if (!card) return;
+
+    menuEl = document.createElement("div");
+    menuEl.className = "ctx-menu";
+    menuEl.setAttribute("role", "menu");
+
+    menuEl.appendChild(makeMenuLabel("调整尺寸"));
+    SIZES.forEach((size) => {
+      const label = size === card.size ? `${size} · 当前` : size;
+      menuEl.appendChild(
+        makeMenuButton(label, () => {
+          card.size = size;
+          saveCards(cards);
+          closeMenu();
+          renderBoard();
+        }, { disabled: size === card.size })
+      );
+    });
+
+    const sep = document.createElement("hr");
+    sep.className = "ctx-menu__sep";
+    menuEl.appendChild(sep);
+
+    menuEl.appendChild(
+      makeMenuButton("删除卡片", () => {
+        cards = cards.filter((c) => c.id !== cardId);
+        saveCards(cards);
+        closeMenu();
+        renderBoard();
+      }, { danger: true })
+    );
+
+    placeMenu(clientX, clientY);
+  }
+
+  function boardCards() {
+    return Array.from(boardEl.querySelectorAll(":scope > .card"));
+  }
+
+  function captureRects(items) {
+    return new Map(items.map((el) => [el, el.getBoundingClientRect()]));
+  }
+
+  function flipItems(beforeRects) {
+    boardCards().forEach((el) => {
+      const prev = beforeRects.get(el);
+      if (!prev) return;
+      const next = el.getBoundingClientRect();
+      const dx = prev.left - next.left;
+      const dy = prev.top - next.top;
+      if (!dx && !dy) return;
+
+      el.classList.add("is-flipping");
+      el.style.transform = `translate(${dx}px, ${dy}px)`;
+      el.style.transition = "none";
+
+      requestAnimationFrame(() => {
+        el.style.transition = "";
+        el.style.transform = "";
+        const done = () => {
+          el.classList.remove("is-flipping");
+          el.removeEventListener("transitionend", done);
+        };
+        el.addEventListener("transitionend", done);
+      });
+    });
+  }
+
+  function moveGhost(clientX, clientY) {
+    if (!drag?.ghost) return;
+    const x = clientX - drag.offsetX;
+    const y = clientY - drag.offsetY;
+    drag.ghost.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  }
+
+  function startDrag(item, event) {
+    const rect = item.getBoundingClientRect();
+    const ghost = item.cloneNode(true);
+    ghost.removeAttribute("data-id");
+    ghost.classList.add("card-drag-ghost");
+    ghost.style.width = `${rect.width}px`;
+    ghost.style.height = `${rect.height}px`;
+    document.body.appendChild(ghost);
+
+    drag.active = true;
+    drag.ghost = ghost;
+    drag.offsetX = event.clientX - rect.left;
+    drag.offsetY = event.clientY - rect.top;
+    item.classList.add("is-placeholder");
+    boardEl.classList.add("is-sorting");
+    document.body.classList.add("is-card-dragging");
+    moveGhost(event.clientX, event.clientY);
+
+    try {
+      item.setPointerCapture(event.pointerId);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function reorderToward(target) {
+    if (!drag?.active || !target || target === drag.item) return;
+    if (!boardEl.contains(target)) return;
+
+    const items = boardCards();
+    const from = items.indexOf(drag.item);
+    const to = items.indexOf(target);
+    if (from < 0 || to < 0 || from === to) return;
+
+    const beforeRects = captureRects(items);
+    const targetRect = target.getBoundingClientRect();
+    const ghostRect = drag.ghost.getBoundingClientRect();
+    const afterMid =
+      ghostRect.left + ghostRect.width / 2 > targetRect.left + targetRect.width / 2;
+
+    boardEl.insertBefore(drag.item, afterMid ? target.nextSibling : target);
+    if (boardCards().indexOf(drag.item) === from) return;
+
+    drag.moved = true;
+    flipItems(beforeRects);
+  }
+
+  function hitCard(clientX, clientY) {
+    const stack = document.elementsFromPoint(clientX, clientY);
+    for (const el of stack) {
+      if (!(el instanceof Element)) continue;
+      const card = el.closest(".card");
+      if (
+        card &&
+        boardEl.contains(card) &&
+        !card.classList.contains("card-drag-ghost")
+      ) {
+        return card;
+      }
+    }
+    return null;
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    const { item, ghost, active, moved, pointerId } = drag;
+
+    if (active) {
+      try {
+        item.releasePointerCapture(pointerId);
+      } catch {
+        /* ignore */
+      }
+      item.classList.remove("is-placeholder");
+      boardEl.classList.remove("is-sorting");
+      document.body.classList.remove("is-card-dragging");
+      ghost?.remove();
+      if (moved) persistOrderFromDom();
+    }
+
+    drag = null;
+  }
+
+  function bindCardDrag(cardEl) {
+    cardEl.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      if (drag) return;
+      closeMenu();
+
+      drag = {
+        item: cardEl,
+        ghost: null,
+        pointerId: event.pointerId,
+        offsetX: 0,
+        offsetY: 0,
+        startX: event.clientX,
+        startY: event.clientY,
+        active: false,
+        moved: false,
+      };
+    });
+  }
+
+  function onPointerMove(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+
+    if (!drag.active) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      event.preventDefault();
+      startDrag(drag.item, event);
+      drag.moved = true;
+    }
+
+    event.preventDefault();
+    moveGhost(event.clientX, event.clientY);
+    const over = hitCard(event.clientX, event.clientY);
+    if (over) reorderToward(over);
+  }
+
+  function onPointerUp(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    endDrag();
+  }
+
+  function renderBoard() {
+    endDrag();
+    closeMenu();
+    boardEl.innerHTML = "";
+
+    cards.forEach((card) => {
+      const meta = typeMeta(card.type);
+      const article = document.createElement("article");
+      article.className = "card";
+      article.dataset.id = card.id;
+      article.dataset.type = card.type;
+      article.dataset.size = card.size;
+      article.setAttribute("aria-label", `${meta.title} ${card.size}`);
+
+      const title = document.createElement("h3");
+      title.className = "card__title";
+      title.textContent = meta.title;
+
+      const body = document.createElement("p");
+      body.className = "card__body";
+      body.textContent = meta.body;
+
+      const foot = document.createElement("p");
+      foot.className = "card__meta";
+      foot.textContent = `${meta.meta} · ${card.size}`;
+
+      article.append(title, body, foot);
+      bindCardDrag(article);
+      boardEl.appendChild(article);
+    });
+  }
+
+  function shouldKeepBrowserMenu(target) {
+    if (!(target instanceof Element)) return true;
+    if (target.closest(".ctx-menu")) return true;
+    if (target.closest(".sidebar")) return true;
+    if (target.closest(".search, .hero .clock, .hero .date")) return true;
+    if (target.closest("a, button, input, textarea, select, label")) return true;
+    if (target.closest(".links__item, .link-tile")) return true;
+    return false;
+  }
+
+  // 空白处（舞台 / 壁纸可见区 / 卡片板空隙）右键；点在卡片上则出卡片菜单
+  document.addEventListener("contextmenu", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const card = target.closest(".card");
+    if (card && boardEl.contains(card)) {
+      event.preventDefault();
+      event.stopPropagation();
+      openCardMenu(card.dataset.id, event.clientX, event.clientY);
+      return;
+    }
+
+    if (shouldKeepBrowserMenu(target)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    openBoardMenu(event.clientX, event.clientY);
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (!menuEl) return;
+    if (event.target instanceof Node && menuEl.contains(event.target)) return;
+    closeMenu();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMenu();
+  });
+
+  window.addEventListener("pointermove", onPointerMove, { passive: false });
+  window.addEventListener("pointerup", onPointerUp);
+  window.addEventListener("pointercancel", onPointerUp);
+  window.addEventListener("resize", () => closeMenu());
+  window.addEventListener("scroll", () => closeMenu(), true);
+
+  cards = loadCards();
+  renderBoard();
+})();

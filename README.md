@@ -36,7 +36,8 @@ mfxTab/
 │   └── wallpaper.jpg  # 新标签页壁纸
 ├── js/
 │   ├── data.js        # 默认分类与快捷链接数据
-│   └── newtab.js      # 时钟、分类切换、搜索逻辑
+│   ├── newtab.js      # 时钟、分类切换、搜索、链接拖拽
+│   └── cards.js       # 可变尺寸卡片网格与右键菜单
 ├── icons/             # 扩展图标 16 / 48 / 128
 └── README.md
 ```
