@@ -356,6 +356,77 @@ ul {
   gap: 10px 8px;
 }
 
+.links__item {
+  position: relative;
+  list-style: none;
+  cursor: grab;
+  border-radius: 14px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.links__item:active {
+  cursor: grabbing;
+}
+
+.links__item.is-flipping {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.links__item.is-placeholder {
+  cursor: grabbing;
+}
+
+.links__item.is-placeholder .link-tile {
+  visibility: hidden;
+}
+
+.links__item.is-placeholder::after {
+  content: "";
+  position: absolute;
+  inset: 6px 10px;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(224, 138, 160, 0.55);
+  background: rgba(255, 250, 246, 0.28);
+  pointer-events: none;
+}
+
+.links__grid.is-sorting .link-tile:hover {
+  background: transparent;
+  transform: none;
+}
+
+body.is-link-dragging {
+  cursor: grabbing;
+}
+
+body.is-link-dragging .link-tile {
+  cursor: grabbing;
+}
+
+.link-drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  margin: 0;
+  list-style: none;
+  pointer-events: none;
+  opacity: 0.72;
+  transform: translate3d(0, 0, 0);
+  filter: drop-shadow(0 14px 24px rgba(120, 80, 100, 0.22));
+  will-change: transform;
+}
+
+.link-drag-ghost .link-tile {
+  background: rgba(255, 250, 246, 0.55);
+  transform: scale(1.04);
+}
+
 .link-tile {
   display: flex;
   flex-direction: column;
@@ -476,5 +547,13 @@ ul {
   .links,
   .widgets {
     animation: none;
+  }
+
+  .links__item {
+    transition: none;
+  }
+
+  .link-drag-ghost .link-tile {
+    transform: none;
   }
 }
