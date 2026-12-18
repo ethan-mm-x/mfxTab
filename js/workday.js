@@ -3,7 +3,6 @@
 
   const WORK_START = { h: 9, m: 0, s: 0 };
   const WORK_END = { h: 17, m: 30, s: 0 };
-  const PAYDAY = 15;
 
   function pad2(n) {
     return String(n).padStart(2, "0");
@@ -45,10 +44,9 @@
     return delta;
   }
 
+  /** 发薪日：当月最后一天 */
   function paydayInMonth(year, monthIndex) {
-    const lastDay = new Date(year, monthIndex + 1, 0).getDate();
-    const day = Math.min(PAYDAY, lastDay);
-    return new Date(year, monthIndex, day);
+    return new Date(year, monthIndex + 1, 0);
   }
 
   function daysUntilPayday(now) {
@@ -113,7 +111,6 @@
   window.MFXTAB_workday = {
     WORK_START,
     WORK_END,
-    PAYDAY,
     getSnapshot,
   };
 })();

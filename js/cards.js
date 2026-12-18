@@ -3,16 +3,16 @@
 
   const CARDS_KEY = "mfxTab.cards.v1";
   const DRAG_THRESHOLD = 6;
-  const SIZES = ["1x1", "1x2", "2x1", "2x2", "2x3", "3x2"];
+  const SIZES = ["1x1", "1x2", "2x1", "2x2", "2x3", "3x2", "4x2"];
   /** 倒计时固定 2×2：与快捷链接同一套单元格，约等于四个链接位 */
   const COUNTDOWN_SIZES = ["2x2"];
   const DEFAULT_COUNTDOWN_SIZE = "2x2";
   /** 热搜固定 3×2：更宽的榜单阅读面 */
   const HOTSEARCH_SIZES = ["3x2"];
   const DEFAULT_HOTSEARCH_SIZE = "3x2";
-  /** 下班倒计时固定 3×2：主计时 + 底栏两格 */
-  const WORKDAY_SIZES = ["3x2"];
-  const DEFAULT_WORKDAY_SIZE = "3x2";
+  /** 下班倒计时固定 4×2：主计时 + 底栏两格 */
+  const WORKDAY_SIZES = ["4x2"];
+  const DEFAULT_WORKDAY_SIZE = "4x2";
   /** 新增卡片默认类型；后续可在菜单一级扩展类型选择 */
   const DEFAULT_NEW_TYPE = "blank";
   const TYPES = [
@@ -30,6 +30,15 @@
   const hotsearchTokens = new WeakMap();
   /** @type {number|null} */
   let workdayTimer = null;
+  /** @type {number|null} */
+  let workdayPetTimer = null;
+  const WORKDAY_PET_FRAME_MS = 700;
+  const WORKDAY_PET_FRAME_COUNT = 4;
+  const WORKDAY_PET_BY_PHASE = {
+    working: "stand",
+    off: "happy",
+    rest: "sleepy",
+  };
 
   const boardEl = document.getElementById("card-board");
   if (!boardEl) return;
@@ -76,7 +85,7 @@
     if (typeof raw.id !== "string" || !raw.id) return null;
     if (!isValidType(raw.type) || !isValidSize(raw.size)) return null;
     let size = raw.size;
-    // 倒计时固定 2x2；热搜 / 下班固定 3x2
+    // 倒计时固定 2x2；热搜固定 3x2；下班固定 4x2
     if (raw.type === "countdown" && size !== DEFAULT_COUNTDOWN_SIZE) {
       size = DEFAULT_COUNTDOWN_SIZE;
     }
@@ -669,6 +678,41 @@
     }
   }
 
+  function stopWorkdayPetTimer() {
+    if (workdayPetTimer != null) {
+      clearInterval(workdayPetTimer);
+      workdayPetTimer = null;
+    }
+  }
+
+  function workdayPetState(phase) {
+    return WORKDAY_PET_BY_PHASE[phase] || WORKDAY_PET_BY_PHASE.working;
+  }
+
+  function workdayPetSrc(state, frameIndex) {
+    const frame = (frameIndex % WORKDAY_PET_FRAME_COUNT) + 1;
+    return `assets/pets/leilei/${state}/${state}-${frame}.png`;
+  }
+
+  function syncWorkdayPet(article, phase, resetFrame) {
+    const img = article.querySelector(".workday-pet__img");
+    const pet = article.querySelector(".workday-pet");
+    if (!(img instanceof HTMLImageElement)) return;
+    const state = workdayPetState(phase);
+    const prevState = article.dataset.petState || "";
+    let frame = Number(article.dataset.petFrame || "0");
+    if (resetFrame || prevState !== state || !Number.isFinite(frame)) {
+      frame = 0;
+    }
+    article.dataset.petState = state;
+    article.dataset.petFrame = String(frame);
+    if (pet instanceof HTMLElement) pet.dataset.state = state;
+    const nextSrc = workdayPetSrc(state, frame);
+    if (img.getAttribute("src") !== nextSrc) {
+      img.src = nextSrc;
+    }
+  }
+
   function applyWorkdaySnapshot(article, snap) {
     const labelEl = article.querySelector(".workday-label");
     const clockEl = article.querySelector(".workday-clock");
@@ -678,7 +722,9 @@
     if (clockEl) clockEl.textContent = snap.clock;
     if (paydayEl) paydayEl.textContent = String(snap.paydayDays);
     if (fridayEl) fridayEl.textContent = String(snap.fridayDays);
+    const phaseChanged = article.dataset.phase !== snap.phase;
     article.dataset.phase = snap.phase;
+    syncWorkdayPet(article, snap.phase, phaseChanged);
   }
 
   function tickWorkdayCards() {
@@ -690,11 +736,27 @@
     });
   }
 
+  function tickWorkdayPets() {
+    boardEl.querySelectorAll('.card[data-type="workday"]').forEach((article) => {
+      const img = article.querySelector(".workday-pet__img");
+      if (!(img instanceof HTMLImageElement)) return;
+      const state = article.dataset.petState || workdayPetState(article.dataset.phase);
+      let frame = Number(article.dataset.petFrame || "0");
+      if (!Number.isFinite(frame)) frame = 0;
+      frame = (frame + 1) % WORKDAY_PET_FRAME_COUNT;
+      article.dataset.petState = state;
+      article.dataset.petFrame = String(frame);
+      img.src = workdayPetSrc(state, frame);
+    });
+  }
+
   function startWorkdayTimerIfNeeded() {
     stopWorkdayTimer();
+    stopWorkdayPetTimer();
     if (!cards.some((c) => c.type === "workday")) return;
     tickWorkdayCards();
     workdayTimer = window.setInterval(tickWorkdayCards, 1000);
+    workdayPetTimer = window.setInterval(tickWorkdayPets, WORKDAY_PET_FRAME_MS);
   }
 
   function makeWorkdayMetric(key, name) {
@@ -737,6 +799,9 @@
 
     main.append(label, clock);
 
+    const bottom = document.createElement("div");
+    bottom.className = "workday-bottom";
+
     const metrics = document.createElement("div");
     metrics.className = "workday-metrics";
     metrics.append(
@@ -744,7 +809,26 @@
       makeWorkdayMetric("friday", "周五")
     );
 
-    article.append(main, metrics);
+    const pet = document.createElement("div");
+    pet.className = "workday-pet";
+    pet.dataset.state = "stand";
+    pet.setAttribute("aria-hidden", "true");
+
+    const bubble = document.createElement("span");
+    bubble.className = "workday-bubble";
+    bubble.textContent = "等你下班";
+
+    const petImg = document.createElement("img");
+    petImg.className = "workday-pet__img";
+    petImg.alt = "";
+    petImg.draggable = false;
+    petImg.src = workdayPetSrc("stand", 0);
+    pet.append(bubble, petImg);
+
+    bottom.append(metrics, pet);
+    article.append(main, bottom);
+    article.dataset.petState = "stand";
+    article.dataset.petFrame = "0";
 
     const api = window.MFXTAB_workday;
     if (api && typeof api.getSnapshot === "function") {
@@ -756,6 +840,7 @@
     endDrag();
     closeMenu();
     stopWorkdayTimer();
+    stopWorkdayPetTimer();
     boardEl.innerHTML = "";
 
     cards.forEach((card) => {
