@@ -3,19 +3,27 @@
 
   const CARDS_KEY = "mfxTab.cards.v1";
   const DRAG_THRESHOLD = 6;
-  const SIZES = ["1x1", "1x2", "2x1", "2x2", "3x2"];
+  const SIZES = ["1x1", "1x2", "2x1", "2x2", "2x3", "3x2"];
   /** 倒计时固定 2×2：与快捷链接同一套单元格，约等于四个链接位 */
   const COUNTDOWN_SIZES = ["2x2"];
   const DEFAULT_COUNTDOWN_SIZE = "2x2";
+  /** 热搜固定 3×2：更宽的榜单阅读面 */
+  const HOTSEARCH_SIZES = ["3x2"];
+  const DEFAULT_HOTSEARCH_SIZE = "3x2";
   /** 新增卡片默认类型；后续可在菜单一级扩展类型选择 */
   const DEFAULT_NEW_TYPE = "blank";
   const TYPES = [
     { id: "blank", title: "卡片", body: "自定义卡片 · 后续扩展" },
     { id: "weather", title: "天气", body: "城市天气 · 即将接入" },
     { id: "countdown", title: "倒计时", body: "距离下一件事" },
+    { id: "hotsearch", title: "热搜", body: "百度 · 微博 · 抖音" },
     { id: "memo", title: "备忘", body: "随手记一点想法" },
   ];
   let menuAnchor = { x: 0, y: 0 };
+  /** 热搜当前平台（刷新默认百度，不落盘） */
+  let hotsearchSource = "baidu";
+  /** @type {WeakMap<HTMLElement, number>} */
+  const hotsearchTokens = new WeakMap();
 
   const boardEl = document.getElementById("card-board");
   if (!boardEl) return;
@@ -62,9 +70,12 @@
     if (typeof raw.id !== "string" || !raw.id) return null;
     if (!isValidType(raw.type) || !isValidSize(raw.size)) return null;
     let size = raw.size;
-    // 倒计时固定 2x2
+    // 倒计时固定 2x2；热搜固定 3x2
     if (raw.type === "countdown" && size !== DEFAULT_COUNTDOWN_SIZE) {
       size = DEFAULT_COUNTDOWN_SIZE;
+    }
+    if (raw.type === "hotsearch" && size !== DEFAULT_HOTSEARCH_SIZE) {
+      size = DEFAULT_HOTSEARCH_SIZE;
     }
     return { id: raw.id, type: raw.type, size };
   }
@@ -182,11 +193,25 @@
         renderBoard();
       })
     );
+    menu.appendChild(
+      makeMenuButton("新增热搜", () => {
+        cards.push({
+          id: uid(),
+          type: "hotsearch",
+          size: DEFAULT_HOTSEARCH_SIZE,
+        });
+        saveCards(cards);
+        closeMenu();
+        renderBoard();
+      })
+    );
     placeMenu(menuAnchor.x, menuAnchor.y);
   }
 
   function sizesForType(type) {
-    return type === "countdown" ? COUNTDOWN_SIZES : SIZES;
+    if (type === "countdown") return COUNTDOWN_SIZES;
+    if (type === "hotsearch") return HOTSEARCH_SIZES;
+    return SIZES;
   }
 
   function showBoardSizeMenu(cardType) {
@@ -225,7 +250,7 @@
     menuEl.className = "ctx-menu";
     menuEl.setAttribute("role", "menu");
 
-    if (card.type !== "countdown") {
+    if (card.type !== "countdown" && card.type !== "hotsearch") {
       menuEl.appendChild(makeMenuLabel("调整尺寸"));
       sizesForType(card.type).forEach((size) => {
         const label = size === card.size ? `${size} · 当前` : size;
@@ -383,6 +408,12 @@
     cardEl.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       if (drag) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest("a, button, .hotsearch-tabs")
+      ) {
+        return;
+      }
       closeMenu();
 
       drag = {
@@ -474,6 +505,137 @@
     article.appendChild(list);
   }
 
+  function hotsearchApi() {
+    return window.MFXTAB_hotsearch || null;
+  }
+
+  function setHotsearchStatus(statusEl, text) {
+    statusEl.hidden = !text;
+    statusEl.textContent = text || "";
+  }
+
+  function renderHotsearchList(listEl, items, formatHot) {
+    listEl.innerHTML = "";
+    items.forEach((item) => {
+      const row = document.createElement("li");
+      row.className = "hotsearch-row";
+
+      const rank = document.createElement("span");
+      rank.className = "hotsearch-row__rank";
+      if (item.rank <= 3) rank.classList.add("is-top");
+      rank.textContent = String(item.rank);
+
+      const title = document.createElement(item.url ? "a" : "span");
+      title.className = "hotsearch-row__title";
+      title.textContent = item.title;
+      if (item.url) {
+        title.href = item.url;
+        title.target = "_blank";
+        title.rel = "noopener noreferrer";
+      }
+
+      const hot = document.createElement("span");
+      hot.className = "hotsearch-row__hot";
+      hot.textContent = formatHot(item.hot);
+
+      row.append(rank, title, hot);
+      listEl.appendChild(row);
+    });
+  }
+
+  function loadHotsearchInto(article, sourceId) {
+    const api = hotsearchApi();
+    const statusEl = article.querySelector(".hotsearch-status");
+    const listEl = article.querySelector(".hotsearch-list");
+    if (!statusEl || !listEl) return;
+
+    const token = (hotsearchTokens.get(article) || 0) + 1;
+    hotsearchTokens.set(article, token);
+    listEl.innerHTML = "";
+
+    if (!api || typeof api.fetchSource !== "function") {
+      setHotsearchStatus(statusEl, "热搜模块未加载");
+      return;
+    }
+
+    setHotsearchStatus(statusEl, "加载中…");
+
+    api
+      .fetchSource(sourceId)
+      .then((result) => {
+        if (hotsearchTokens.get(article) !== token) return;
+        if (!result.items.length) {
+          setHotsearchStatus(statusEl, "暂无热搜数据");
+          return;
+        }
+        setHotsearchStatus(statusEl, "");
+        renderHotsearchList(listEl, result.items, api.formatHot);
+      })
+      .catch((err) => {
+        if (hotsearchTokens.get(article) !== token) return;
+        const msg =
+          err && typeof err.message === "string" && err.message
+            ? err.message
+            : "热搜加载失败";
+        setHotsearchStatus(statusEl, msg);
+      });
+  }
+
+  function renderHotsearchBody(article) {
+    const api = hotsearchApi();
+    const sources =
+      api && Array.isArray(api.SOURCES) && api.SOURCES.length
+        ? api.SOURCES
+        : [
+            { id: "baidu", label: "百度" },
+            { id: "weibo", label: "微博" },
+            { id: "douyin", label: "抖音" },
+          ];
+
+    if (!api || !api.isValidSource(hotsearchSource)) {
+      hotsearchSource = sources[0].id;
+    }
+
+    const tabs = document.createElement("div");
+    tabs.className = "hotsearch-tabs";
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "热搜平台");
+
+    sources.forEach((source) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hotsearch-tab";
+      btn.setAttribute("role", "tab");
+      btn.dataset.source = source.id;
+      btn.textContent = source.label;
+      const selected = source.id === hotsearchSource;
+      btn.setAttribute("aria-selected", selected ? "true" : "false");
+      if (selected) btn.classList.add("is-active");
+      btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (hotsearchSource === source.id) return;
+        hotsearchSource = source.id;
+        tabs.querySelectorAll(".hotsearch-tab").forEach((el) => {
+          const on = el.dataset.source === hotsearchSource;
+          el.classList.toggle("is-active", on);
+          el.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        loadHotsearchInto(article, hotsearchSource);
+      });
+      tabs.appendChild(btn);
+    });
+
+    const status = document.createElement("p");
+    status.className = "hotsearch-status";
+    status.setAttribute("role", "status");
+
+    const list = document.createElement("ul");
+    list.className = "hotsearch-list";
+
+    article.append(tabs, status, list);
+    loadHotsearchInto(article, hotsearchSource);
+  }
+
   function renderBoard() {
     endDrag();
     closeMenu();
@@ -482,8 +644,10 @@
     cards.forEach((card) => {
       const meta = typeMeta(card.type);
       const article = document.createElement("article");
-      article.className =
-        "card" + (card.type === "countdown" ? " card--countdown" : "");
+      let extraClass = "";
+      if (card.type === "countdown") extraClass = " card--countdown";
+      else if (card.type === "hotsearch") extraClass = " card--hotsearch";
+      article.className = "card" + extraClass;
       article.dataset.id = card.id;
       article.dataset.type = card.type;
       article.dataset.size = card.size;
@@ -496,6 +660,8 @@
 
       if (card.type === "countdown") {
         renderCountdownBody(article);
+      } else if (card.type === "hotsearch") {
+        renderHotsearchBody(article);
       } else {
         const body = document.createElement("p");
         body.className = "card__body";
