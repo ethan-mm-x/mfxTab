@@ -89,7 +89,7 @@ window.MFXTAB_LINKS = [
   {
     id: "juejin",
     name: "掘金",
-    url: "https://juejin.cn/hot/articles",
+    url: "https://juejin.cn/pins",
     icon: "icons/sites/juejin.svg",
     color: ["#1e80ff", "#1a66ff"],
   },
