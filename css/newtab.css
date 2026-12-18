@@ -67,56 +67,35 @@ ul {
 
 .atmosphere__photo {
   position: absolute;
-  inset: -2%;
-  background:
-    url("../images/wallpaper.jpg") center / cover no-repeat;
-  transform-origin: 58% 42%;
-  animation: photo-drift 36s ease-in-out infinite alternate;
+  inset: 0;
+  background: url("../images/wallpaper.jpg") center / cover no-repeat;
+  /* 低分辨率壁纸时禁止再 scale，避免二次放大发糊 */
+  image-rendering: auto;
 }
 
 .atmosphere__veil {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(70% 55% at 18% 12%, rgba(255, 248, 240, 0.42), transparent 58%),
-    radial-gradient(55% 50% at 78% 70%, rgba(240, 180, 195, 0.18), transparent 65%),
+    radial-gradient(70% 55% at 18% 12%, rgba(255, 248, 240, 0.18), transparent 58%),
     linear-gradient(
       180deg,
-      rgba(255, 250, 245, 0.28) 0%,
-      rgba(255, 250, 245, 0.08) 38%,
-      rgba(236, 214, 200, 0.22) 100%
+      rgba(255, 250, 245, 0.12) 0%,
+      rgba(255, 250, 245, 0.02) 40%,
+      rgba(236, 214, 200, 0.14) 100%
     );
-  animation: veil-breathe 14s ease-in-out infinite alternate;
 }
 
 .atmosphere__haze {
   position: absolute;
   inset: auto 0 0;
-  height: 38%;
+  height: 32%;
   background: linear-gradient(
     to top,
-    rgba(236, 220, 208, 0.55),
-    rgba(236, 220, 208, 0.12) 55%,
+    rgba(236, 220, 208, 0.35),
+    rgba(236, 220, 208, 0.08) 55%,
     transparent
   );
-}
-
-@keyframes photo-drift {
-  from {
-    transform: scale(1.02) translate3d(0, 0, 0);
-  }
-  to {
-    transform: scale(1.06) translate3d(-1.2%, 0.8%, 0);
-  }
-}
-
-@keyframes veil-breathe {
-  from {
-    opacity: 0.85;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 /* —— Sidebar —— */
@@ -493,8 +472,6 @@ ul {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .atmosphere__photo,
-  .atmosphere__veil,
   .hero,
   .links,
   .widgets {
