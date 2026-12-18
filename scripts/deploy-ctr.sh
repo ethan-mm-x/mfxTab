@@ -47,10 +47,11 @@ echo "  仓库: ${LOCAL_REPO}"
 echo "============================================"
 echo
 echo "选择部署目标："
-echo "  1) 172.16.22.146  (saas-ctr-test)"
+echo "  1) 172.16.22.146  (saas-ctr-146)"
 echo "  2) 172.16.22.151  (saas-ctr-151)"
 echo
-read -r -p "请输入 1 或 2: " ENV_CHOICE
+read -r -p "请输入 1 或 2（回车默认 1）: " ENV_CHOICE
+ENV_CHOICE="${ENV_CHOICE:-1}"
 
 case "$ENV_CHOICE" in
   1)
