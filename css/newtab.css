@@ -1,3 +1,19 @@
+@font-face {
+  font-family: "Zen Maru Gothic";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../assets/fonts/zen-maru-gothic-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Zen Maru Gothic";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../assets/fonts/zen-maru-gothic-700.woff2") format("woff2");
+}
+
 :root {
   --bg-paper: #efe6da;
   --bg-blush: #f3c4cf;
@@ -11,10 +27,10 @@
   --accent: #e08aa0;
   --accent-soft: #f2b8c6;
   --accent-blue: #7ea0c8;
-  --font-ui: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei",
-    "Segoe UI", sans-serif;
-  --font-clock: "Avenir Next", "Segoe UI", "Helvetica Neue", "PingFang SC",
-    sans-serif;
+  /* Zen Maru 优先覆盖数字/拉丁；中文回退系统黑体 */
+  --font-ui: "Zen Maru Gothic", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
+    "Microsoft YaHei", "Segoe UI", sans-serif;
+  --font-clock: "Zen Maru Gothic", "PingFang SC", "Segoe UI", sans-serif;
   color-scheme: light;
 }
 
@@ -119,8 +135,8 @@ ul {
   display: block;
   font-family: var(--font-clock);
   font-size: clamp(4.2rem, 12vw, 7rem);
-  font-weight: 300;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   line-height: 1;
   color: #2f2935;
   text-shadow:
@@ -626,7 +642,7 @@ body.is-card-dragging {
   margin: 0;
   font-family: var(--font-clock);
   font-size: clamp(1.6rem, 3.2vw, 2.2rem);
-  font-weight: 500;
+  font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
