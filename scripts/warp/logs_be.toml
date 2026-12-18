@@ -1,9 +1,9 @@
-name = "mfxTab Hello"
-color = "blue"
+name = "Backend Logs"
+color = "magenta"
 
 [[panes]]
 id = "root"
 type = "terminal"
 directory = "~/study/mfxTab"
-commands = ["bash scripts/mfxTab-hello.sh"]
+commands = ["bash scripts/logs-ctr.sh"]
 is_focused = true

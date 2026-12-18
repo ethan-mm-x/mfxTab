@@ -42,8 +42,8 @@ mfxTab/
 │   ├── newtab.js      # 时钟、搜索、链接拖拽
 │   └── cards.js       # 可变尺寸卡片网格与右键菜单
 ├── scripts/
-│   ├── mfxTab-hello.sh           # Warp 示例脚本
 │   ├── deploy-ctr.sh             # 连接器 146/151 前后端部署
+│   ├── logs-ctr.sh               # 查看后端 ctr 日志
 │   └── warp/                     # Warp Tab Config 样例（需复制到 ~/.warp/tab_configs/）
 ├── icons/
 │   ├── icon16/48/128  # 扩展图标
@@ -61,14 +61,17 @@ Chrome 扩展不能直接执行本机 shell。做法是打开 Warp 的 `warp://t
 ```bash
 mkdir -p ~/.warp/tab_configs
 cp scripts/warp/*.toml ~/.warp/tab_configs/
-chmod +x scripts/mfxTab-hello.sh scripts/deploy-ctr.sh
+chmod +x scripts/deploy-ctr.sh scripts/logs-ctr.sh
 ```
 
 3. 在 `chrome://extensions` 刷新 mfxTab，打开新标签页
 4. 点顶部工作区 **脚本**（或 `⌥3`）→ 列表右侧 **运行**
 5. 首次 Chrome 可能询问是否打开 Warp；确认后进入对应终端流程
 
-部署项只有「部署前端」「部署后端」。点运行后依次选择：目标机（146 / 151）→ 镜像 TAG（`20260730` / `20261030` / 自定义）→ 确认后本地构建 → rsync → load → 同步远端 compose TAG → 重启。前端仓库 `plat-web-connectors`，后端 `expos-admin`。
+脚本列表：「部署前端」「部署后端」「查看后端日志」。
+
+- 部署：选目标机（146 / 151）→ 镜像 TAG（`20260730` / `20261030` / 自定义）→ 确认后本地构建 → rsync → load → 同步远端 compose TAG → 重启。前端仓库 `plat-web-connectors`，后端 `expos-admin`。
+- 日志：选目标机（146 / 151）→ 行数（默认 100）→ `docker logs -f ctr -n <N>`，Ctrl+C 结束。
 
 若仓库不在 `~/study/mfxTab`，先改 `~/.warp/tab_configs/*.toml` 里的 `directory` 再点按钮。
 

@@ -28,11 +28,6 @@
   /** 脚本工作区启动项：左名右按钮；tabConfig 对应 ~/.warp/tab_configs/<id>.toml */
   const WARP_SCRIPTS = [
     {
-      id: "mfxTab_hello",
-      name: "Hello",
-      tabConfig: "mfxTab_hello",
-    },
-    {
       id: "deploy_fe",
       name: "部署前端",
       tabConfig: "deploy_fe",
@@ -41,6 +36,11 @@
       id: "deploy_be",
       name: "部署后端",
       tabConfig: "deploy_be",
+    },
+    {
+      id: "logs_be",
+      name: "查看后端日志",
+      tabConfig: "logs_be",
     },
   ];
   /** 新增卡片默认类型；后续可在菜单一级扩展类型选择 */
