@@ -7,10 +7,10 @@
   /** 新增卡片默认类型；后续可在菜单一级扩展类型选择 */
   const DEFAULT_NEW_TYPE = "blank";
   const TYPES = [
-    { id: "blank", title: "卡片", body: "自定义卡片 · 后续扩展", meta: "占位" },
-    { id: "weather", title: "天气", body: "城市天气 · 即将接入", meta: "占位" },
-    { id: "countdown", title: "倒计时", body: "距离下一件事", meta: "— 天" },
-    { id: "memo", title: "备忘", body: "随手记一点想法", meta: "本地草稿 · 即将支持" },
+    { id: "blank", title: "卡片", body: "自定义卡片 · 后续扩展" },
+    { id: "weather", title: "天气", body: "城市天气 · 即将接入" },
+    { id: "countdown", title: "倒计时", body: "距离下一件事" },
+    { id: "memo", title: "备忘", body: "随手记一点想法" },
   ];
   let menuAnchor = { x: 0, y: 0 };
 
@@ -415,11 +415,7 @@
       body.className = "card__body";
       body.textContent = meta.body;
 
-      const foot = document.createElement("p");
-      foot.className = "card__meta";
-      foot.textContent = `${meta.meta} · ${card.size}`;
-
-      article.append(title, body, foot);
+      article.append(title, body);
       bindCardDrag(article);
       boardEl.appendChild(article);
     });

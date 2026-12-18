@@ -477,12 +477,6 @@ body.is-card-dragging {
   font-weight: 500;
 }
 
-.card__meta {
-  margin: 10px 0 0;
-  font-size: 0.8rem;
-  color: var(--ink-muted);
-}
-
 /* —— Context menu —— */
 .ctx-menu {
   position: fixed;
