@@ -1,7 +1,12 @@
 (function () {
   "use strict";
 
-  const CARDS_KEY = "mfxTab.cards.v1";
+  const LEGACY_CARDS_KEY = "mfxTab.cards.v1";
+  const WORKSPACES_KEY = "mfxTab.workspaces.v1";
+  const WORKSPACE_META = [
+    { id: "daily", name: "日常", key: "1" },
+    { id: "news", name: "资讯", key: "2" },
+  ];
   const DRAG_THRESHOLD = 6;
   const SIZES = ["1x1", "1x2", "2x1", "2x2", "2x3", "3x2", "4x2"];
   /** 倒计时固定 2×2：与快捷链接同一套单元格，约等于四个链接位 */
@@ -45,8 +50,12 @@
   };
 
   const boardEl = document.getElementById("card-board");
+  const workspaceTabsEl = document.getElementById("workspace-tabs");
   if (!boardEl) return;
 
+  /** @type {{ id: string; name: string; cards: { id: string; type: string; size: string }[] }[]} */
+  let workspaces = [];
+  let activeWorkspaceId = "daily";
   /** @type {{ id: string; type: string; size: string }[]} */
   let cards = [];
   let menuEl = null;
@@ -68,11 +77,17 @@
     return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
-  function defaultCards() {
+  function defaultDailyCards() {
     return [
       { id: "c_weather", type: "weather", size: "1x1" },
       { id: "c_countdown", type: "countdown", size: DEFAULT_COUNTDOWN_SIZE },
       { id: "c_memo", type: "memo", size: "1x1" },
+    ];
+  }
+
+  function defaultNewsCards() {
+    return [
+      { id: "c_hotsearch", type: "hotsearch", size: DEFAULT_HOTSEARCH_SIZE },
     ];
   }
 
@@ -105,29 +120,180 @@
     return { id: raw.id, type: raw.type, size };
   }
 
-  function loadCards() {
-    try {
-      const raw = localStorage.getItem(CARDS_KEY);
-      if (!raw) {
-        const seed = defaultCards();
-        saveCards(seed);
-        return seed;
+  function cleanCardList(list) {
+    return (Array.isArray(list) ? list : []).map(normalizeCard).filter(Boolean);
+  }
+
+  function buildDefaultWorkspaces() {
+    return [
+      { id: "daily", name: "日常", cards: defaultDailyCards() },
+      { id: "news", name: "资讯", cards: defaultNewsCards() },
+    ];
+  }
+
+  function migrateLegacyCards(list) {
+    const cleaned = cleanCardList(list);
+    const daily = cleaned.filter((c) => c.type !== "hotsearch");
+    const news = cleaned.filter((c) => c.type === "hotsearch");
+    return [
+      {
+        id: "daily",
+        name: "日常",
+        cards: daily.length ? daily : defaultDailyCards(),
+      },
+      {
+        id: "news",
+        name: "资讯",
+        cards: news.length ? news : defaultNewsCards(),
+      },
+    ];
+  }
+
+  function normalizeWorkspaces(rawList) {
+    const byId = new Map();
+    (Array.isArray(rawList) ? rawList : []).forEach((ws) => {
+      if (!ws || typeof ws !== "object") return;
+      if (typeof ws.id !== "string" || !ws.id) return;
+      byId.set(ws.id, {
+        id: ws.id,
+        name:
+          typeof ws.name === "string" && ws.name
+            ? ws.name
+            : WORKSPACE_META.find((m) => m.id === ws.id)?.name || ws.id,
+        cards: cleanCardList(ws.cards),
+      });
+    });
+    return WORKSPACE_META.map((meta) => {
+      const existing = byId.get(meta.id);
+      if (existing) {
+        return {
+          id: meta.id,
+          name: meta.name,
+          cards: existing.cards.length
+            ? existing.cards
+            : meta.id === "news"
+              ? defaultNewsCards()
+              : defaultDailyCards(),
+        };
       }
-      const parsed = JSON.parse(raw);
-      const list = Array.isArray(parsed?.cards) ? parsed.cards : null;
-      if (!list) return defaultCards();
-      const cleaned = list.map(normalizeCard).filter(Boolean);
-      if (!cleaned.length) return defaultCards();
-      // 尺寸迁移写回，避免一直显示过大的倒计时卡
-      saveCards(cleaned);
-      return cleaned;
-    } catch {
-      return defaultCards();
-    }
+      return {
+        id: meta.id,
+        name: meta.name,
+        cards: meta.id === "news" ? defaultNewsCards() : defaultDailyCards(),
+      };
+    });
+  }
+
+  function getActiveWorkspace() {
+    return (
+      workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0] || null
+    );
+  }
+
+  function syncCardsFromActive() {
+    const ws = getActiveWorkspace();
+    cards = ws ? ws.cards : [];
+  }
+
+  function persistState() {
+    const ws = getActiveWorkspace();
+    if (ws) ws.cards = cards;
+    localStorage.setItem(
+      WORKSPACES_KEY,
+      JSON.stringify({
+        activeId: activeWorkspaceId,
+        workspaces: workspaces.map((w) => ({
+          id: w.id,
+          name: w.name,
+          cards: cleanCardList(w.cards),
+        })),
+      })
+    );
   }
 
   function saveCards(list) {
-    localStorage.setItem(CARDS_KEY, JSON.stringify({ cards: list }));
+    cards = Array.isArray(list) ? list : [];
+    persistState();
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(WORKSPACES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        workspaces = normalizeWorkspaces(parsed?.workspaces);
+        const wanted =
+          typeof parsed?.activeId === "string" ? parsed.activeId : "daily";
+        activeWorkspaceId = workspaces.some((w) => w.id === wanted)
+          ? wanted
+          : workspaces[0].id;
+        syncCardsFromActive();
+        persistState();
+        return;
+      }
+
+      const legacyRaw = localStorage.getItem(LEGACY_CARDS_KEY);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw);
+        const list = Array.isArray(legacy?.cards) ? legacy.cards : null;
+        workspaces = list
+          ? migrateLegacyCards(list)
+          : buildDefaultWorkspaces();
+        activeWorkspaceId = "daily";
+        syncCardsFromActive();
+        persistState();
+        return;
+      }
+    } catch {
+      /* fall through */
+    }
+
+    workspaces = buildDefaultWorkspaces();
+    activeWorkspaceId = "daily";
+    syncCardsFromActive();
+    persistState();
+  }
+
+  function setActiveWorkspace(id) {
+    if (!workspaces.some((w) => w.id === id)) return;
+    if (id === activeWorkspaceId) return;
+    persistState();
+    activeWorkspaceId = id;
+    syncCardsFromActive();
+    persistState();
+    renderWorkspaceTabs();
+    renderBoard();
+  }
+
+  function renderWorkspaceTabs() {
+    if (!workspaceTabsEl) return;
+    workspaceTabsEl.innerHTML = "";
+    WORKSPACE_META.forEach((meta) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className =
+        "workspace-tab" +
+        (meta.id === activeWorkspaceId ? " is-active" : "");
+      btn.dataset.workspaceId = meta.id;
+      btn.setAttribute("role", "tab");
+      btn.setAttribute(
+        "aria-selected",
+        meta.id === activeWorkspaceId ? "true" : "false"
+      );
+      btn.setAttribute("aria-label", `${meta.name}，快捷键 ⌥${meta.key}`);
+
+      const name = document.createElement("span");
+      name.className = "workspace-tab__name";
+      name.textContent = meta.name;
+
+      const hint = document.createElement("kbd");
+      hint.className = "workspace-tab__key";
+      hint.textContent = `⌥${meta.key}`;
+
+      btn.append(name, hint);
+      btn.addEventListener("click", () => setActiveWorkspace(meta.id));
+      workspaceTabsEl.appendChild(btn);
+    });
   }
 
   function typeMeta(typeId) {
@@ -1213,6 +1379,39 @@
     if (event.key === "Escape") {
       closeMenu();
       closeTodoDialog();
+      return;
+    }
+
+    // ⌥1 / ⌥2 切换工作区（避开浏览器 ⌘1 切标签）；输入框内不拦截
+    if (
+      event.altKey &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      (event.key === "1" ||
+        event.key === "2" ||
+        event.code === "Digit1" ||
+        event.code === "Digit2")
+    ) {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+      const key =
+        event.key === "1" || event.key === "2"
+          ? event.key
+          : event.code === "Digit1"
+            ? "1"
+            : event.code === "Digit2"
+              ? "2"
+              : "";
+      const meta = WORKSPACE_META.find((w) => w.key === key);
+      if (!meta) return;
+      event.preventDefault();
+      setActiveWorkspace(meta.id);
     }
   });
 
@@ -1222,6 +1421,7 @@
   window.addEventListener("resize", () => closeMenu());
   window.addEventListener("scroll", () => closeMenu(), true);
 
-  cards = loadCards();
+  loadState();
+  renderWorkspaceTabs();
   renderBoard();
 })();

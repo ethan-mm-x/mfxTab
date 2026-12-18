@@ -570,12 +570,79 @@ body.is-link-dragging .link-tile {
   white-space: nowrap;
 }
 
+/* —— Workspace —— */
+.workspace {
+  width: min(880px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 0 0 auto;
+  animation: rise-in 0.85s ease 0.08s both;
+}
+
+.workspace-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.workspace-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.workspace-tab:hover {
+  color: #2f2935;
+  background: rgba(255, 250, 246, 0.45);
+}
+
+.workspace-tab.is-active {
+  color: #2f2935;
+  background: rgba(255, 250, 246, 0.78);
+  border-color: rgba(90, 70, 80, 0.12);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) inset;
+}
+
+.workspace-tab__key {
+  display: none;
+  min-width: 0;
+  padding: 1px 5px;
+  border-radius: 6px;
+  border: 1px solid rgba(90, 70, 80, 0.12);
+  background: rgba(255, 255, 255, 0.55);
+  font-family: var(--font-clock);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+@media (min-width: 720px) {
+  .workspace-tab__key {
+    display: inline-grid;
+    place-items: center;
+  }
+}
+
 /* —— Card board ——
    与快捷链接同一套单元格：minmax(88px) + 同行距，
    这样卡片 1×1 ≈ 一个链接位，2×2 = 四个链接位大小 */
 .card-board {
   --board-cell: 88px;
-  width: min(880px, 100%);
+  width: 100%;
   min-height: 160px;
   flex: 0 0 auto;
   align-content: start;
@@ -584,7 +651,6 @@ body.is-link-dragging .link-tile {
   grid-auto-rows: var(--board-cell);
   grid-auto-flow: dense;
   gap: 10px 8px;
-  animation: rise-in 0.85s ease 0.08s both;
 }
 
 .card {
@@ -1531,7 +1597,7 @@ a.hotsearch-row__title:hover {
 @media (prefers-reduced-motion: reduce) {
   .hero,
   .links,
-  .card-board {
+  .workspace {
     animation: none;
   }
 
