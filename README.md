@@ -10,7 +10,9 @@ v1 定位是可用的脚手架，不是完整 iTab 复刻。
 - 大号时钟与中文日期
 - 百度搜索（支持直接输入网址跳转）
 - 快捷链接网格（可拖拽排序）
+- 工作区：日常 / 资讯 / 脚本（`⌥1` / `⌥2` / `⌥3`）
 - 天气 / 倒计时 / 备忘占位卡片
+- 「脚本」工作区（3×2 列表卡）可通过 Warp Tab Config 调起本机 Warp 跑示例 sh
 - 壁纸全屏背景 + 粉米色轻玻璃 UI
 - 静态 HTML / CSS / JS，无构建步骤，可直接加载
 
@@ -39,11 +41,36 @@ mfxTab/
 │   ├── holidays.js    # 静态放假安排与即将到来的假日
 │   ├── newtab.js      # 时钟、搜索、链接拖拽
 │   └── cards.js       # 可变尺寸卡片网格与右键菜单
+├── scripts/
+│   ├── mfxTab-hello.sh           # Warp 示例脚本
+│   ├── deploy-ctr.sh             # 连接器 146/151 前后端部署
+│   └── warp/                     # Warp Tab Config 样例（需复制到 ~/.warp/tab_configs/）
 ├── icons/
 │   ├── icon16/48/128  # 扩展图标
 │   └── sites/         # 站点图标
 └── README.md
 ```
+
+## 试用：从新标签页调起 Warp 跑脚本
+
+Chrome 扩展不能直接执行本机 shell。做法是打开 Warp 的 `warp://tab_config/...` 深链，由预置的 Tab Config 去跑命令。
+
+1. 本机已安装 [Warp](https://www.warp.dev/)
+2. 复制 Tab Config（若目录不存在先创建）：
+
+```bash
+mkdir -p ~/.warp/tab_configs
+cp scripts/warp/*.toml ~/.warp/tab_configs/
+chmod +x scripts/mfxTab-hello.sh scripts/deploy-ctr.sh
+```
+
+3. 在 `chrome://extensions` 刷新 mfxTab，打开新标签页
+4. 点顶部工作区 **脚本**（或 `⌥3`）→ 列表右侧 **运行**
+5. 首次 Chrome 可能询问是否打开 Warp；确认后进入对应终端流程
+
+部署项只有「部署前端」「部署后端」。点运行后依次选择：目标机（146 / 151）→ 镜像 TAG（`20260730` / `20261030` / 自定义）→ 确认后本地构建 → rsync → load → 同步远端 compose TAG → 重启。前端仓库 `plat-web-connectors`，后端 `expos-admin`。
+
+若仓库不在 `~/study/mfxTab`，先改 `~/.warp/tab_configs/*.toml` 里的 `directory` 再点按钮。
 
 ## 本地开发
 

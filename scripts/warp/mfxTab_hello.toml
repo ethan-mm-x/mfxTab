@@ -1,0 +1,9 @@
+name = "mfxTab Hello"
+color = "blue"
+
+[[panes]]
+id = "root"
+type = "terminal"
+directory = "~/study/mfxTab"
+commands = ["bash scripts/mfxTab-hello.sh"]
+is_focused = true

@@ -1,0 +1,9 @@
+name = "Deploy BE"
+color = "green"
+
+[[panes]]
+id = "root"
+type = "terminal"
+directory = "~/study/mfxTab"
+commands = ["bash scripts/deploy-ctr.sh be"]
+is_focused = true

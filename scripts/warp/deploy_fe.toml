@@ -1,0 +1,9 @@
+name = "Deploy FE"
+color = "blue"
+
+[[panes]]
+id = "root"
+type = "terminal"
+directory = "~/study/mfxTab"
+commands = ["bash scripts/deploy-ctr.sh fe"]
+is_focused = true

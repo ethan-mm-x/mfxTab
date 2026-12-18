@@ -6,6 +6,7 @@
   const WORKSPACE_META = [
     { id: "daily", name: "日常", key: "1" },
     { id: "news", name: "资讯", key: "2" },
+    { id: "scripts", name: "脚本", key: "3" },
   ];
   const DRAG_THRESHOLD = 6;
   const SIZES = ["1x1", "1x2", "2x1", "2x2", "2x3", "3x2", "4x2"];
@@ -21,6 +22,27 @@
   /** 待办固定 3×2：清单 + 底栏输入 */
   const TODO_SIZES = ["3x2"];
   const DEFAULT_TODO_SIZE = "3x2";
+  /** Warp 脚本列表卡固定 3×2 */
+  const WARP_SIZES = ["3x2"];
+  const DEFAULT_WARP_SIZE = "3x2";
+  /** 脚本工作区启动项：左名右按钮；tabConfig 对应 ~/.warp/tab_configs/<id>.toml */
+  const WARP_SCRIPTS = [
+    {
+      id: "mfxTab_hello",
+      name: "Hello",
+      tabConfig: "mfxTab_hello",
+    },
+    {
+      id: "deploy_fe",
+      name: "部署前端",
+      tabConfig: "deploy_fe",
+    },
+    {
+      id: "deploy_be",
+      name: "部署后端",
+      tabConfig: "deploy_be",
+    },
+  ];
   /** 新增卡片默认类型；后续可在菜单一级扩展类型选择 */
   const DEFAULT_NEW_TYPE = "blank";
   const TYPES = [
@@ -31,6 +53,11 @@
     { id: "todo", title: "待办", body: "清单 · 日期 · 优先级" },
     { id: "hotsearch", title: "热搜", body: "百度 · 微博 · 抖音" },
     { id: "memo", title: "备忘", body: "随手记一点想法" },
+    {
+      id: "warp",
+      title: "脚本",
+      body: "在 Warp 中运行本地脚本",
+    },
   ];
   let menuAnchor = { x: 0, y: 0 };
   /** 热搜当前平台（刷新默认百度，不落盘） */
@@ -77,6 +104,10 @@
     return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
+  function defaultScriptsCards() {
+    return [{ id: "c_warp", type: "warp", size: DEFAULT_WARP_SIZE }];
+  }
+
   function defaultDailyCards() {
     return [
       { id: "c_weather", type: "weather", size: "1x1" },
@@ -89,6 +120,12 @@
     return [
       { id: "c_hotsearch", type: "hotsearch", size: DEFAULT_HOTSEARCH_SIZE },
     ];
+  }
+
+  function defaultCardsFor(workspaceId) {
+    if (workspaceId === "scripts") return defaultScriptsCards();
+    if (workspaceId === "news") return defaultNewsCards();
+    return defaultDailyCards();
   }
 
   function isValidSize(size) {
@@ -117,6 +154,9 @@
     if (raw.type === "workday" && size !== DEFAULT_WORKDAY_SIZE) {
       size = DEFAULT_WORKDAY_SIZE;
     }
+    if (raw.type === "warp" && size !== DEFAULT_WARP_SIZE) {
+      size = DEFAULT_WARP_SIZE;
+    }
     return { id: raw.id, type: raw.type, size };
   }
 
@@ -125,16 +165,20 @@
   }
 
   function buildDefaultWorkspaces() {
-    return [
-      { id: "daily", name: "日常", cards: defaultDailyCards() },
-      { id: "news", name: "资讯", cards: defaultNewsCards() },
-    ];
+    return WORKSPACE_META.map((meta) => ({
+      id: meta.id,
+      name: meta.name,
+      cards: defaultCardsFor(meta.id),
+    }));
   }
 
   function migrateLegacyCards(list) {
     const cleaned = cleanCardList(list);
-    const daily = cleaned.filter((c) => c.type !== "hotsearch");
+    const daily = cleaned.filter(
+      (c) => c.type !== "hotsearch" && c.type !== "warp"
+    );
     const news = cleaned.filter((c) => c.type === "hotsearch");
+    const scripts = cleaned.filter((c) => c.type === "warp");
     return [
       {
         id: "daily",
@@ -145,6 +189,11 @@
         id: "news",
         name: "资讯",
         cards: news.length ? news : defaultNewsCards(),
+      },
+      {
+        id: "scripts",
+        name: "脚本",
+        cards: scripts.length ? scripts : defaultScriptsCards(),
       },
     ];
   }
@@ -171,15 +220,13 @@
           name: meta.name,
           cards: existing.cards.length
             ? existing.cards
-            : meta.id === "news"
-              ? defaultNewsCards()
-              : defaultDailyCards(),
+            : defaultCardsFor(meta.id),
         };
       }
       return {
         id: meta.id,
         name: meta.name,
-        cards: meta.id === "news" ? defaultNewsCards() : defaultDailyCards(),
+        cards: defaultCardsFor(meta.id),
       };
     });
   }
@@ -428,6 +475,7 @@
     if (type === "hotsearch") return HOTSEARCH_SIZES;
     if (type === "workday") return WORKDAY_SIZES;
     if (type === "todo") return TODO_SIZES;
+    if (type === "warp") return WARP_SIZES;
     return SIZES;
   }
 
@@ -471,7 +519,8 @@
       card.type !== "countdown" &&
       card.type !== "hotsearch" &&
       card.type !== "workday" &&
-      card.type !== "todo"
+      card.type !== "todo" &&
+      card.type !== "warp"
     ) {
       menuEl.appendChild(makeMenuLabel("调整尺寸"));
       sizesForType(card.type).forEach((size) => {
@@ -1574,6 +1623,45 @@
     renderTodoList(list);
   }
 
+  function launchWarpTabConfig(tabConfig) {
+    if (!tabConfig) return;
+    window.location.href = `warp://tab_config/${encodeURIComponent(tabConfig)}`;
+  }
+
+  function renderWarpBody(article) {
+    const wrap = document.createElement("div");
+    wrap.className = "warp-card";
+
+    const list = document.createElement("ul");
+    list.className = "warp-list";
+    list.setAttribute("aria-label", "可运行脚本");
+
+    WARP_SCRIPTS.forEach((item) => {
+      const row = document.createElement("li");
+      row.className = "warp-row";
+
+      const name = document.createElement("span");
+      name.className = "warp-row__name";
+      name.textContent = item.name;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "warp-launch-btn";
+      btn.textContent = "运行";
+      btn.setAttribute("aria-label", `在 Warp 中运行 ${item.name}`);
+      btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        launchWarpTabConfig(item.tabConfig);
+      });
+
+      row.append(name, btn);
+      list.appendChild(row);
+    });
+
+    wrap.appendChild(list);
+    article.appendChild(wrap);
+  }
+
   function renderBoard() {
     endDrag();
     closeMenu();
@@ -1590,6 +1678,7 @@
       else if (card.type === "hotsearch") extraClass = " card--hotsearch";
       else if (card.type === "workday") extraClass = " card--workday";
       else if (card.type === "todo") extraClass = " card--todo";
+      else if (card.type === "warp") extraClass = " card--warp";
       article.className = "card" + extraClass;
       article.dataset.id = card.id;
       article.dataset.type = card.type;
@@ -1609,6 +1698,8 @@
         renderWorkdayBody(article);
       } else if (card.type === "todo") {
         renderTodoBody(article);
+      } else if (card.type === "warp") {
+        renderWarpBody(article);
       } else {
         const body = document.createElement("p");
         body.className = "card__body";
@@ -1665,7 +1756,7 @@
       return;
     }
 
-    // ⌥1 / ⌥2 切换工作区（避开浏览器 ⌘1 切标签）；输入框内不拦截
+    // ⌥1 / ⌥2 / ⌥3 切换工作区（避开浏览器 ⌘1 切标签）；输入框内不拦截
     if (
       event.altKey &&
       !event.metaKey &&
@@ -1673,8 +1764,10 @@
       !event.shiftKey &&
       (event.key === "1" ||
         event.key === "2" ||
+        event.key === "3" ||
         event.code === "Digit1" ||
-        event.code === "Digit2")
+        event.code === "Digit2" ||
+        event.code === "Digit3")
     ) {
       const target = event.target;
       if (
@@ -1684,13 +1777,15 @@
         return;
       }
       const key =
-        event.key === "1" || event.key === "2"
+        event.key === "1" || event.key === "2" || event.key === "3"
           ? event.key
           : event.code === "Digit1"
             ? "1"
             : event.code === "Digit2"
               ? "2"
-              : "";
+              : event.code === "Digit3"
+                ? "3"
+                : "";
       const meta = WORKSPACE_META.find((w) => w.key === key);
       if (!meta) return;
       event.preventDefault();
