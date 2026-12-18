@@ -952,11 +952,9 @@
   }
 
   function applyWorkdaySnapshot(article, snap) {
-    const labelEl = article.querySelector(".workday-label");
     const clockEl = article.querySelector(".workday-clock");
     const paydayEl = article.querySelector('[data-metric="payday"] .workday-metric__value');
     const fridayEl = article.querySelector('[data-metric="friday"] .workday-metric__value');
-    if (labelEl) labelEl.textContent = snap.label;
     if (clockEl) clockEl.textContent = snap.clock;
     if (paydayEl) paydayEl.textContent = String(snap.paydayDays);
     if (fridayEl) fridayEl.textContent = String(snap.fridayDays);
@@ -1026,16 +1024,12 @@
     const main = document.createElement("div");
     main.className = "workday-main";
 
-    const label = document.createElement("p");
-    label.className = "workday-label";
-    label.textContent = "下班还有";
-
     const clock = document.createElement("p");
     clock.className = "workday-clock";
     clock.setAttribute("aria-live", "polite");
     clock.textContent = "00:00:00";
 
-    main.append(label, clock);
+    main.append(clock);
 
     const bottom = document.createElement("div");
     bottom.className = "workday-bottom";

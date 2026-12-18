@@ -956,13 +956,6 @@ body.is-card-dragging {
   justify-content: center;
 }
 
-.workday-label {
-  margin: 0;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-
 .workday-clock {
   margin: 0;
   font-family: var(--font-clock);
