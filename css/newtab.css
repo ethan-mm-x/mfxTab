@@ -243,11 +243,18 @@ ul {
 
 .links__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 14px;
   padding: 0 6px;
+}
+
+.links__head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .links__title {
@@ -257,10 +264,178 @@ ul {
   letter-spacing: 0.04em;
 }
 
+.shortcuts-trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(90, 70, 80, 0.14);
+  border-radius: 9px;
+  background: rgba(255, 250, 246, 0.55);
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.shortcuts-trigger:hover {
+  color: #2f2935;
+  background: rgba(255, 250, 246, 0.82);
+  border-color: rgba(224, 138, 160, 0.35);
+  transform: translateY(-1px);
+}
+
+.shortcuts-trigger[aria-expanded="true"] {
+  color: #2f2935;
+  background: rgba(255, 250, 246, 0.9);
+  border-color: rgba(224, 138, 160, 0.45);
+}
+
 .links__hint {
   margin: 0;
   font-size: 0.82rem;
   color: var(--ink-muted);
+}
+
+/* —— Shortcuts dialog —— */
+.shortcuts-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(58, 51, 64, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: rise-in 0.2s ease both;
+}
+
+.shortcuts-dialog {
+  width: min(420px, 100%);
+  padding: 16px 16px 14px;
+  border-radius: 18px;
+  background: rgba(255, 250, 246, 0.92);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 48px rgba(120, 80, 100, 0.22);
+}
+
+.shortcuts-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 0 2px;
+}
+
+.shortcuts-dialog__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #2f2935;
+}
+
+.shortcuts-dialog__close {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.shortcuts-dialog__close:hover {
+  color: #2f2935;
+  background: rgba(90, 70, 80, 0.08);
+}
+
+.shortcuts-dialog__empty {
+  margin: 8px 2px 4px;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.48);
+  border: 1px solid rgba(90, 70, 80, 0.08);
+}
+
+.shortcuts-row__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shortcuts-row__name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #2f2935;
+}
+
+.shortcuts-row__desc {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.shortcuts-row__keys {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
+
+.shortcuts-row__plus {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.shortcuts-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  padding: 0 0.45em;
+  border-radius: 8px;
+  border: 1px solid rgba(90, 70, 80, 0.14);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.95),
+    rgba(255, 246, 240, 0.88)
+  );
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 2px 0 rgba(90, 70, 80, 0.08);
+  font-family: var(--font-clock);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #2f2935;
 }
 
 .links__grid {

@@ -47,7 +47,25 @@
 
       <section class="links" aria-labelledby="links-heading">
         <div class="links__head">
-          <h2 id="links-heading" class="links__title">常用</h2>
+          <div class="links__head-left">
+            <h2 id="links-heading" class="links__title">常用</h2>
+            <button
+              type="button"
+              class="shortcuts-trigger"
+              id="shortcuts-btn"
+              aria-haspopup="dialog"
+              aria-controls="shortcuts-dialog"
+              aria-label="常用快捷键"
+              title="常用快捷键"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm0 2v10h16V7H4Zm2 2h2v2H6V9Zm4 0h2v2h-2V9Zm4 0h2v2h-2V9Zm4 0h2v2h-2V9ZM6 13h2v2H6v-2Zm4 0h8v2h-8v-2Z"
+                />
+              </svg>
+            </button>
+          </div>
           <p class="links__hint" id="category-hint">快捷入口</p>
         </div>
         <ul class="links__grid" id="links-grid"></ul>
@@ -55,6 +73,7 @@
     </main>
 
     <script src="js/data.js"></script>
+    <script src="js/shortcuts.js"></script>
     <script src="js/holidays.js"></script>
     <script src="js/workday.js"></script>
     <script src="js/hotsearch.js"></script>

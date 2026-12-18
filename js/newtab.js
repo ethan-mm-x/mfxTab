@@ -15,11 +15,17 @@
   const hintEl = document.getElementById("category-hint");
   const formEl = document.getElementById("search-form");
   const inputEl = document.getElementById("search-input");
+  const shortcutsBtn = document.getElementById("shortcuts-btn");
 
   const links = window.MFXTAB_LINKS || [];
+  const shortcuts = Array.isArray(window.MFXTAB_SHORTCUTS)
+    ? window.MFXTAB_SHORTCUTS
+    : [];
   let suppressClick = false;
   /** @type {HTMLElement | null} */
   let linkMenuEl = null;
+  /** @type {HTMLElement | null} */
+  let shortcutsOverlay = null;
 
   /** @type {null | {
    *   item: HTMLElement,
@@ -363,6 +369,105 @@
     endDrag();
   }
 
+  function closeShortcutsDialog() {
+    if (!shortcutsOverlay) return;
+    shortcutsOverlay.remove();
+    shortcutsOverlay = null;
+    if (shortcutsBtn) {
+      shortcutsBtn.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  function openShortcutsDialog() {
+    closeShortcutsDialog();
+    closeLinkMenu();
+    if (shortcutsBtn) shortcutsBtn.setAttribute("aria-expanded", "true");
+
+    const overlay = document.createElement("div");
+    overlay.className = "shortcuts-overlay";
+    overlay.id = "shortcuts-dialog";
+
+    const dialog = document.createElement("div");
+    dialog.className = "shortcuts-dialog";
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-labelledby", "shortcuts-dialog-title");
+
+    const head = document.createElement("div");
+    head.className = "shortcuts-dialog__head";
+
+    const title = document.createElement("h3");
+    title.id = "shortcuts-dialog-title";
+    title.className = "shortcuts-dialog__title";
+    title.textContent = "常用快捷键";
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "shortcuts-dialog__close";
+    closeBtn.setAttribute("aria-label", "关闭");
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", () => closeShortcutsDialog());
+
+    head.append(title, closeBtn);
+
+    const list = document.createElement("ul");
+    list.className = "shortcuts-list";
+
+    shortcuts.forEach((item) => {
+      const row = document.createElement("li");
+      row.className = "shortcuts-row";
+
+      const meta = document.createElement("div");
+      meta.className = "shortcuts-row__meta";
+
+      const name = document.createElement("span");
+      name.className = "shortcuts-row__name";
+      name.textContent = item.name;
+
+      const desc = document.createElement("span");
+      desc.className = "shortcuts-row__desc";
+      desc.textContent = item.desc;
+
+      meta.append(name, desc);
+
+      const keys = document.createElement("div");
+      keys.className = "shortcuts-row__keys";
+      (item.keys || []).forEach((key, index) => {
+        if (index > 0) {
+          const plus = document.createElement("span");
+          plus.className = "shortcuts-row__plus";
+          plus.textContent = "+";
+          keys.appendChild(plus);
+        }
+        const kbd = document.createElement("kbd");
+        kbd.className = "shortcuts-key";
+        kbd.textContent = key;
+        keys.appendChild(kbd);
+      });
+
+      row.append(meta, keys);
+      list.appendChild(row);
+    });
+
+    if (!shortcuts.length) {
+      const empty = document.createElement("p");
+      empty.className = "shortcuts-dialog__empty";
+      empty.textContent = "暂无快捷键";
+      dialog.append(head, empty);
+    } else {
+      dialog.append(head, list);
+    }
+
+    overlay.appendChild(dialog);
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) closeShortcutsDialog();
+    });
+
+    document.body.appendChild(overlay);
+    shortcutsOverlay = overlay;
+    closeBtn.focus();
+  }
+
   function createLinkTile(item) {
     const li = document.createElement("li");
     li.dataset.id = item.id;
@@ -462,8 +567,19 @@
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeLinkMenu();
+    if (event.key === "Escape") {
+      closeLinkMenu();
+      closeShortcutsDialog();
+    }
   });
+
+  if (shortcutsBtn) {
+    shortcutsBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (shortcutsOverlay) closeShortcutsDialog();
+      else openShortcutsDialog();
+    });
+  }
 
   window.addEventListener("pointermove", onPointerMove, { passive: false });
   window.addEventListener("pointerup", onPointerUp);
