@@ -3,7 +3,10 @@
 
   const CARDS_KEY = "mfxTab.cards.v1";
   const DRAG_THRESHOLD = 6;
-  const SIZES = ["1x1", "2x1", "2x2", "3x2"];
+  const SIZES = ["1x1", "1x2", "2x1", "2x2", "3x2"];
+  /** 倒计时固定 2×2：与快捷链接同一套单元格，约等于四个链接位 */
+  const COUNTDOWN_SIZES = ["2x2"];
+  const DEFAULT_COUNTDOWN_SIZE = "2x2";
   /** 新增卡片默认类型；后续可在菜单一级扩展类型选择 */
   const DEFAULT_NEW_TYPE = "blank";
   const TYPES = [
@@ -41,7 +44,7 @@
   function defaultCards() {
     return [
       { id: "c_weather", type: "weather", size: "1x1" },
-      { id: "c_countdown", type: "countdown", size: "2x1" },
+      { id: "c_countdown", type: "countdown", size: DEFAULT_COUNTDOWN_SIZE },
       { id: "c_memo", type: "memo", size: "1x1" },
     ];
   }
@@ -58,7 +61,12 @@
     if (!raw || typeof raw !== "object") return null;
     if (typeof raw.id !== "string" || !raw.id) return null;
     if (!isValidType(raw.type) || !isValidSize(raw.size)) return null;
-    return { id: raw.id, type: raw.type, size: raw.size };
+    let size = raw.size;
+    // 倒计时固定 2x2
+    if (raw.type === "countdown" && size !== DEFAULT_COUNTDOWN_SIZE) {
+      size = DEFAULT_COUNTDOWN_SIZE;
+    }
+    return { id: raw.id, type: raw.type, size };
   }
 
   function loadCards() {
@@ -73,7 +81,10 @@
       const list = Array.isArray(parsed?.cards) ? parsed.cards : null;
       if (!list) return defaultCards();
       const cleaned = list.map(normalizeCard).filter(Boolean);
-      return cleaned.length ? cleaned : defaultCards();
+      if (!cleaned.length) return defaultCards();
+      // 尺寸迁移写回，避免一直显示过大的倒计时卡
+      saveCards(cleaned);
+      return cleaned;
     } catch {
       return defaultCards();
     }
@@ -155,23 +166,40 @@
   function showBoardRootMenu() {
     const menu = ensureMenu();
     menu.appendChild(
-      makeMenuButton("新增卡片", () => showBoardSizeMenu(), { submenu: true })
+      makeMenuButton("新增卡片", () => showBoardSizeMenu(DEFAULT_NEW_TYPE), {
+        submenu: true,
+      })
+    );
+    menu.appendChild(
+      makeMenuButton("新增倒计时", () => {
+        cards.push({
+          id: uid(),
+          type: "countdown",
+          size: DEFAULT_COUNTDOWN_SIZE,
+        });
+        saveCards(cards);
+        closeMenu();
+        renderBoard();
+      })
     );
     placeMenu(menuAnchor.x, menuAnchor.y);
   }
 
-  function showBoardSizeMenu() {
+  function sizesForType(type) {
+    return type === "countdown" ? COUNTDOWN_SIZES : SIZES;
+  }
+
+  function showBoardSizeMenu(cardType) {
+    const type = isValidType(cardType) ? cardType : DEFAULT_NEW_TYPE;
     const menu = ensureMenu();
-    menu.appendChild(
-      makeMenuButton("← 返回", () => showBoardRootMenu())
-    );
+    menu.appendChild(makeMenuButton("← 返回", () => showBoardRootMenu()));
     menu.appendChild(makeMenuLabel("选择尺寸"));
     const group = document.createElement("div");
     group.className = "ctx-menu__group";
-    SIZES.forEach((size) => {
+    sizesForType(type).forEach((size) => {
       group.appendChild(
         makeMenuButton(size.replace("x", " × "), () => {
-          cards.push({ id: uid(), type: DEFAULT_NEW_TYPE, size });
+          cards.push({ id: uid(), type, size });
           saveCards(cards);
           closeMenu();
           renderBoard();
@@ -197,22 +225,24 @@
     menuEl.className = "ctx-menu";
     menuEl.setAttribute("role", "menu");
 
-    menuEl.appendChild(makeMenuLabel("调整尺寸"));
-    SIZES.forEach((size) => {
-      const label = size === card.size ? `${size} · 当前` : size;
-      menuEl.appendChild(
-        makeMenuButton(label, () => {
-          card.size = size;
-          saveCards(cards);
-          closeMenu();
-          renderBoard();
-        }, { disabled: size === card.size })
-      );
-    });
+    if (card.type !== "countdown") {
+      menuEl.appendChild(makeMenuLabel("调整尺寸"));
+      sizesForType(card.type).forEach((size) => {
+        const label = size === card.size ? `${size} · 当前` : size;
+        menuEl.appendChild(
+          makeMenuButton(label, () => {
+            card.size = size;
+            saveCards(cards);
+            closeMenu();
+            renderBoard();
+          }, { disabled: size === card.size })
+        );
+      });
 
-    const sep = document.createElement("hr");
-    sep.className = "ctx-menu__sep";
-    menuEl.appendChild(sep);
+      const sep = document.createElement("hr");
+      sep.className = "ctx-menu__sep";
+      menuEl.appendChild(sep);
+    }
 
     menuEl.appendChild(
       makeMenuButton("删除卡片", () => {
@@ -393,6 +423,57 @@
     endDrag();
   }
 
+  function renderCountdownBody(article) {
+    const upcoming =
+      typeof window.MFXTAB_getUpcomingHolidays === "function"
+        ? window.MFXTAB_getUpcomingHolidays(new Date(), 3)
+        : [];
+
+    if (!upcoming.length) {
+      const empty = document.createElement("p");
+      empty.className = "card__body";
+      empty.textContent = "暂无即将到来的假期";
+      article.appendChild(empty);
+      return;
+    }
+
+    const list = document.createElement("ul");
+    list.className = "holiday-list";
+
+    upcoming.forEach((item) => {
+      const row = document.createElement("li");
+      row.className = "holiday-row";
+
+      const left = document.createElement("div");
+      left.className = "holiday-row__left";
+
+      const name = document.createElement("span");
+      name.className = "holiday-row__name";
+      name.textContent = item.name;
+
+      const range = document.createElement("span");
+      range.className = "holiday-row__range";
+      range.textContent = item.rangeLabel;
+
+      left.append(name, range);
+
+      const days = document.createElement("span");
+      days.className = "holiday-row__days";
+      const daysNum = document.createElement("span");
+      daysNum.className = "holiday-row__days-num";
+      daysNum.textContent = String(item.daysLeft);
+      const daysUnit = document.createElement("span");
+      daysUnit.className = "holiday-row__days-unit";
+      daysUnit.textContent = "天";
+      days.append(daysNum, daysUnit);
+
+      row.append(left, days);
+      list.appendChild(row);
+    });
+
+    article.appendChild(list);
+  }
+
   function renderBoard() {
     endDrag();
     closeMenu();
@@ -401,7 +482,8 @@
     cards.forEach((card) => {
       const meta = typeMeta(card.type);
       const article = document.createElement("article");
-      article.className = "card";
+      article.className =
+        "card" + (card.type === "countdown" ? " card--countdown" : "");
       article.dataset.id = card.id;
       article.dataset.type = card.type;
       article.dataset.size = card.size;
@@ -410,12 +492,17 @@
       const title = document.createElement("h3");
       title.className = "card__title";
       title.textContent = meta.title;
+      article.appendChild(title);
 
-      const body = document.createElement("p");
-      body.className = "card__body";
-      body.textContent = meta.body;
+      if (card.type === "countdown") {
+        renderCountdownBody(article);
+      } else {
+        const body = document.createElement("p");
+        body.className = "card__body";
+        body.textContent = meta.body;
+        article.appendChild(body);
+      }
 
-      article.append(title, body);
       bindCardDrag(article);
       boardEl.appendChild(article);
     });

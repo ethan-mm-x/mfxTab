@@ -363,17 +363,20 @@ body.is-link-dragging .link-tile {
   white-space: nowrap;
 }
 
-/* —— Card board —— */
+/* —— Card board ——
+   与快捷链接同一套单元格：minmax(88px) + 同行距，
+   这样卡片 1×1 ≈ 一个链接位，2×2 = 四个链接位大小 */
 .card-board {
+  --board-cell: 88px;
   width: min(880px, 100%);
   min-height: 160px;
   flex: 1 1 auto;
   align-content: start;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-rows: 120px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--board-cell), 1fr));
+  grid-auto-rows: var(--board-cell);
   grid-auto-flow: dense;
-  gap: 14px;
+  gap: 10px 8px;
   animation: rise-in 0.85s ease 0.14s both;
 }
 
@@ -406,6 +409,11 @@ body.is-link-dragging .link-tile {
 .card[data-size="1x1"] {
   grid-column: span 1;
   grid-row: span 1;
+}
+
+.card[data-size="1x2"] {
+  grid-column: span 1;
+  grid-row: span 2;
 }
 
 .card[data-size="2x1"] {
@@ -481,6 +489,83 @@ body.is-card-dragging {
   font-weight: 500;
   color: #2f2935;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.card--countdown {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 12px;
+}
+
+.card--countdown .card__title {
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+}
+
+.holiday-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  justify-content: space-evenly;
+}
+
+.holiday-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.holiday-row + .holiday-row {
+  border-top: 1px dashed rgba(90, 70, 80, 0.16);
+}
+
+.holiday-row__left {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.holiday-row__name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #2f2935;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.holiday-row__range {
+  font-size: 0.68rem;
+  line-height: 1.2;
+  color: var(--ink-muted);
+}
+
+.holiday-row__days {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.holiday-row__days-num {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #2f2935;
+}
+
+.holiday-row__days-unit {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--ink-muted);
 }
 
 /* —— Context menu —— */
@@ -591,23 +676,7 @@ body.is-card-dragging {
   }
 
   .card-board {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .card[data-size="1x1"] {
-    grid-column: span 1;
-    grid-row: span 1;
-  }
-
-  .card[data-size="2x1"],
-  .card[data-size="2x2"],
-  .card[data-size="3x2"] {
-    grid-column: span 2;
-  }
-
-  .card[data-size="2x2"],
-  .card[data-size="3x2"] {
-    grid-row: span 2;
+    --board-cell: 80px;
   }
 }
 
