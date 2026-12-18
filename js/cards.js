@@ -1036,6 +1036,49 @@
     });
   }
 
+  /**
+   * @param {HTMLElement} row
+   * @param {HTMLElement} textEl
+   * @param {{ id: string; text: string }} item
+   * @param {NonNullable<ReturnType<typeof todoApi>>} api
+   */
+  function beginTodoTextEdit(row, textEl, item, api) {
+    if (typeof api.updateText !== "function") return;
+    row.classList.add("is-editing");
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "todo-row__edit";
+    input.value = item.text;
+    input.maxLength = 120;
+    input.setAttribute("aria-label", "编辑待办");
+    textEl.replaceWith(input);
+    input.focus();
+    input.select();
+
+    let settled = false;
+    function finish(save) {
+      if (settled) return;
+      settled = true;
+      const next = input.value.trim();
+      if (save && next && next !== item.text) {
+        api.updateText(item.id, next);
+      }
+      refreshAllTodoCards();
+    }
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        finish(true);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        finish(false);
+      }
+    });
+    input.addEventListener("blur", () => finish(true));
+  }
+
   function renderTodoList(listEl) {
     const api = todoApi();
     listEl.innerHTML = "";
@@ -1078,6 +1121,13 @@
       const text = document.createElement("span");
       text.className = "todo-row__text";
       text.textContent = item.text;
+      text.title = "双击编辑";
+      text.addEventListener("dblclick", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (row.classList.contains("is-editing")) return;
+        beginTodoTextEdit(row, text, item, api);
+      });
 
       const meta = document.createElement("div");
       meta.className = "todo-row__meta";
@@ -1125,6 +1175,194 @@
     if (!todoOverlay) return;
     todoOverlay.remove();
     todoOverlay = null;
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function toIsoDate(date) {
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  }
+
+  function formatIsoZh(iso) {
+    if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+    const [y, m, d] = iso.split("-").map(Number);
+    return `${y}年${m}月${d}日`;
+  }
+
+  /**
+   * 粉彩内联日历，替代原生 date picker。
+   * @returns {{ root: HTMLElement; getValue: () => string|null; setValue: (iso: string|null) => void; focus: () => void }}
+   */
+  function createPastelDatePicker() {
+    const root = document.createElement("div");
+    root.className = "todo-cal";
+
+    const summary = document.createElement("div");
+    summary.className = "todo-cal__summary";
+
+    const head = document.createElement("div");
+    head.className = "todo-cal__head";
+
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "todo-cal__nav";
+    prevBtn.setAttribute("aria-label", "上一月");
+    prevBtn.textContent = "‹";
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "todo-cal__nav";
+    nextBtn.setAttribute("aria-label", "下一月");
+    nextBtn.textContent = "›";
+
+    const monthLabel = document.createElement("div");
+    monthLabel.className = "todo-cal__month";
+
+    head.append(prevBtn, monthLabel, nextBtn);
+
+    const week = document.createElement("div");
+    week.className = "todo-cal__week";
+    week.setAttribute("aria-hidden", "true");
+    ["日", "一", "二", "三", "四", "五", "六"].forEach((label) => {
+      const cell = document.createElement("span");
+      cell.className = "todo-cal__dow";
+      cell.textContent = label;
+      week.appendChild(cell);
+    });
+
+    const grid = document.createElement("div");
+    grid.className = "todo-cal__grid";
+    grid.setAttribute("role", "grid");
+
+    const foot = document.createElement("div");
+    foot.className = "todo-cal__foot";
+
+    const todayBtn = document.createElement("button");
+    todayBtn.type = "button";
+    todayBtn.className = "todo-cal__chip";
+    todayBtn.textContent = "今天";
+
+    const tomorrowBtn = document.createElement("button");
+    tomorrowBtn.type = "button";
+    tomorrowBtn.className = "todo-cal__chip";
+    tomorrowBtn.textContent = "明天";
+
+    foot.append(todayBtn, tomorrowBtn);
+    root.append(summary, head, week, grid, foot);
+
+    const now = new Date();
+    let viewYear = now.getFullYear();
+    let viewMonth = now.getMonth();
+    /** @type {string|null} */
+    let selected = toIsoDate(now);
+
+    function syncSummary() {
+      summary.textContent = selected ? formatIsoZh(selected) : "选择日期";
+      summary.classList.toggle("is-empty", !selected);
+    }
+
+    function paint() {
+      monthLabel.textContent = `${viewYear}年${viewMonth + 1}月`;
+      grid.replaceChildren();
+
+      const first = new Date(viewYear, viewMonth, 1);
+      const startPad = first.getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const todayIso = toIsoDate(new Date());
+
+      for (let i = 0; i < startPad; i++) {
+        const blank = document.createElement("span");
+        blank.className = "todo-cal__day is-blank";
+        blank.setAttribute("aria-hidden", "true");
+        grid.appendChild(blank);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${viewYear}-${pad2(viewMonth + 1)}-${pad2(day)}`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "todo-cal__day";
+        btn.textContent = String(day);
+        btn.dataset.iso = iso;
+        if (iso === todayIso) btn.classList.add("is-today");
+        if (iso === selected) {
+          btn.classList.add("is-selected");
+          btn.setAttribute("aria-pressed", "true");
+        } else {
+          btn.setAttribute("aria-pressed", "false");
+        }
+        btn.addEventListener("click", (event) => {
+          event.preventDefault();
+          selected = iso;
+          syncSummary();
+          paint();
+        });
+        grid.appendChild(btn);
+      }
+
+      syncSummary();
+    }
+
+    function setValue(iso) {
+      if (typeof iso === "string" && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+        selected = iso;
+        const [y, m] = iso.split("-").map(Number);
+        viewYear = y;
+        viewMonth = m - 1;
+      } else {
+        selected = null;
+      }
+      paint();
+    }
+
+    prevBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      viewMonth -= 1;
+      if (viewMonth < 0) {
+        viewMonth = 11;
+        viewYear -= 1;
+      }
+      paint();
+    });
+
+    nextBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      viewMonth += 1;
+      if (viewMonth > 11) {
+        viewMonth = 0;
+        viewYear += 1;
+      }
+      paint();
+    });
+
+    todayBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      setValue(toIsoDate(new Date()));
+    });
+
+    tomorrowBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      setValue(toIsoDate(d));
+    });
+
+    paint();
+
+    return {
+      root,
+      getValue: () => selected,
+      setValue,
+      focus: () => {
+        const hit =
+          grid.querySelector(".todo-cal__day.is-selected") ||
+          grid.querySelector(".todo-cal__day.is-today") ||
+          todayBtn;
+        if (hit instanceof HTMLElement) hit.focus();
+      },
+    };
   }
 
   function openTodoDialog() {
@@ -1175,15 +1413,55 @@
     textInput.required = true;
     textLabel.append(textCaption, textInput);
 
-    const dueLabel = document.createElement("label");
-    dueLabel.className = "todo-field";
+    const dueRow = document.createElement("div");
+    dueRow.className = "todo-field";
     const dueCaption = document.createElement("span");
     dueCaption.className = "todo-field__label";
     dueCaption.textContent = "时间";
-    const dueInput = document.createElement("input");
-    dueInput.type = "date";
-    dueInput.className = "todo-field__input todo-field__input--date";
-    dueLabel.append(dueCaption, dueInput);
+
+    const dueModeGroup = document.createElement("div");
+    dueModeGroup.className = "todo-priority-group";
+    dueModeGroup.setAttribute("role", "group");
+    dueModeGroup.setAttribute("aria-label", "时间");
+
+    let dueMode = "none"; // none = 无限期, date = 指定日期
+    const datePicker = createPastelDatePicker();
+    datePicker.root.hidden = true;
+
+    function syncDueMode(opts = {}) {
+      dueModeGroup.querySelectorAll(".todo-due-mode-btn").forEach((btn) => {
+        const on = btn.dataset.mode === dueMode;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      const dated = dueMode === "date";
+      datePicker.root.hidden = !dated;
+      if (!dated) {
+        datePicker.setValue(null);
+      } else if (!datePicker.getValue()) {
+        datePicker.setValue(toIsoDate(new Date()));
+      }
+      if (dated && opts.focusDate) datePicker.focus();
+    }
+
+    [
+      { id: "none", label: "无限期" },
+      { id: "date", label: "指定日期" },
+    ].forEach((opt) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "todo-priority-btn todo-due-mode-btn";
+      btn.dataset.mode = opt.id;
+      btn.textContent = opt.label;
+      btn.addEventListener("click", (event) => {
+        event.preventDefault();
+        dueMode = opt.id;
+        syncDueMode({ focusDate: opt.id === "date" });
+      });
+      dueModeGroup.appendChild(btn);
+    });
+    syncDueMode();
+    dueRow.append(dueCaption, dueModeGroup, datePicker.root);
 
     const priorityRow = document.createElement("div");
     priorityRow.className = "todo-field";
@@ -1239,7 +1517,7 @@
     saveBtn.textContent = "添加";
     actions.append(cancelBtn, saveBtn);
 
-    form.append(textLabel, dueLabel, priorityRow, actions);
+    form.append(textLabel, dueRow, priorityRow, actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const text = textInput.value.trim();
@@ -1247,7 +1525,12 @@
         textInput.focus();
         return;
       }
-      const due = dueInput.value || null;
+      const picked = datePicker.getValue();
+      if (dueMode === "date" && !picked) {
+        datePicker.focus();
+        return;
+      }
+      const due = dueMode === "date" && picked ? picked : null;
       api.add({ text, priority: selectedPriority, due });
       closeTodoDialog();
       refreshAllTodoCards();

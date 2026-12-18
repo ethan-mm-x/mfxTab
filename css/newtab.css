@@ -1091,6 +1091,33 @@ body.is-card-dragging {
   line-height: 1.3;
   color: #2f2935;
   word-break: break-word;
+  cursor: text;
+}
+
+.todo-row__edit {
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(224, 138, 160, 0.45);
+  background: rgba(255, 255, 255, 0.88);
+  color: #2f2935;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.3;
+  box-sizing: border-box;
+  box-shadow: 0 0 0 3px rgba(224, 138, 160, 0.14);
+}
+
+.todo-row__edit:focus {
+  outline: none;
+}
+
+.todo-row.is-editing .todo-row__meta {
+  opacity: 0.45;
 }
 
 .todo-row__meta {
@@ -1271,6 +1298,154 @@ body.is-card-dragging {
   outline: none;
   border-color: rgba(224, 138, 160, 0.55);
   box-shadow: 0 0 0 3px rgba(224, 138, 160, 0.16);
+}
+
+.todo-cal[hidden] {
+  display: none;
+}
+
+.todo-cal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(90, 70, 80, 0.1);
+  background:
+    linear-gradient(165deg, rgba(255, 248, 244, 0.95), rgba(255, 236, 230, 0.55));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.todo-cal__summary {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #2f2935;
+}
+
+.todo-cal__summary.is-empty {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.todo-cal__head {
+  display: grid;
+  grid-template-columns: 32px 1fr 32px;
+  align-items: center;
+  gap: 6px;
+}
+
+.todo-cal__month {
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #3a3340;
+}
+
+.todo-cal__nav {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(90, 70, 80, 0.12);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.todo-cal__nav:hover {
+  color: #2f2935;
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.todo-cal__week,
+.todo-cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.todo-cal__dow {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.todo-cal__day {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #2f2935;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.todo-cal__day.is-blank {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.todo-cal__day:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.todo-cal__day.is-today {
+  box-shadow: inset 0 0 0 1px rgba(224, 138, 160, 0.45);
+}
+
+.todo-cal__day.is-selected {
+  color: #3a3340;
+  background: linear-gradient(145deg, #f6d5de, #e08aa0);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) inset;
+}
+
+.todo-cal__day.is-selected:hover {
+  background: linear-gradient(145deg, #f6d5de, #e08aa0);
+  filter: brightness(1.02);
+}
+
+.todo-cal__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.todo-cal__chip {
+  margin: 0;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(90, 70, 80, 0.12);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.todo-cal__chip:hover {
+  color: #2f2935;
+  background: rgba(255, 255, 255, 0.95);
 }
 
 .todo-priority-group {

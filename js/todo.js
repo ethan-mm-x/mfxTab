@@ -115,6 +115,18 @@
     return next;
   }
 
+  function updateText(id, nextText) {
+    const text = typeof nextText === "string" ? nextText.trim() : "";
+    if (!text) return null;
+    const list = load();
+    const item = list.find((t) => t.id === id);
+    if (!item) return null;
+    if (item.text === text) return item;
+    item.text = text;
+    save(list);
+    return item;
+  }
+
   function dueSortKey(due) {
     if (!due) return Number.POSITIVE_INFINITY;
     const dt = parseDue(due);
@@ -157,6 +169,7 @@
     add,
     toggle,
     remove,
+    updateText,
     listVisible,
     formatDue,
     normalizePriority,
