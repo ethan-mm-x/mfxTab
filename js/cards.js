@@ -801,6 +801,7 @@
       const title = document.createElement(item.url ? "a" : "span");
       title.className = "hotsearch-row__title";
       title.textContent = item.title;
+      title.title = item.title;
       if (item.url) {
         title.href = item.url;
         title.target = "_blank";
