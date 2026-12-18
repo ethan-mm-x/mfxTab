@@ -428,7 +428,6 @@
   function shouldKeepBrowserMenu(target) {
     if (!(target instanceof Element)) return true;
     if (target.closest(".ctx-menu")) return true;
-    if (target.closest(".sidebar")) return true;
     if (target.closest(".search, .hero .clock, .hero .date")) return true;
     if (target.closest("a, button, input, textarea, select, label")) return true;
     if (target.closest(".links__item, .link-tile")) return true;

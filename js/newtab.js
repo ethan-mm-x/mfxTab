@@ -7,17 +7,13 @@
 
   const clockEl = document.getElementById("clock");
   const dateEl = document.getElementById("date");
-  const navEl = document.getElementById("category-nav");
   const gridEl = document.getElementById("links-grid");
   const titleEl = document.getElementById("links-heading");
   const hintEl = document.getElementById("category-hint");
   const formEl = document.getElementById("search-form");
   const inputEl = document.getElementById("search-input");
 
-  const categories = window.MFXTAB_CATEGORIES || [];
   const links = window.MFXTAB_LINKS || [];
-
-  let activeCategory = categories[0]?.id || "常用";
   let suppressClick = false;
 
   /** @type {null | {
@@ -57,20 +53,35 @@
     return text.slice(0, 1);
   }
 
-  function loadOrder() {
+  function loadOrderIds() {
     try {
       const raw = localStorage.getItem(ORDER_KEY);
-      if (!raw) return {};
+      if (!raw) return [];
       const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-      return parsed;
+      if (Array.isArray(parsed?.order)) return parsed.order;
+      // 兼容旧版按分类存储的顺序
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const merged = [];
+        const seen = new Set();
+        Object.values(parsed).forEach((list) => {
+          if (!Array.isArray(list)) return;
+          list.forEach((id) => {
+            if (typeof id === "string" && !seen.has(id)) {
+              seen.add(id);
+              merged.push(id);
+            }
+          });
+        });
+        return merged;
+      }
+      return [];
     } catch {
-      return {};
+      return [];
     }
   }
 
-  function saveOrder(map) {
-    localStorage.setItem(ORDER_KEY, JSON.stringify(map));
+  function saveOrderIds(ids) {
+    localStorage.setItem(ORDER_KEY, JSON.stringify({ order: ids }));
   }
 
   function sortByOrder(items, orderIds) {
@@ -85,19 +96,15 @@
     });
   }
 
-  function linksForCategory(categoryId) {
-    const filtered = links.filter((item) => item.category === categoryId);
-    const orderMap = loadOrder();
-    return sortByOrder(filtered, orderMap[categoryId]);
+  function orderedLinks() {
+    return sortByOrder(links, loadOrderIds());
   }
 
   function persistCurrentOrder() {
     const ids = Array.from(gridEl.children)
       .map((li) => li.dataset.id)
       .filter(Boolean);
-    const orderMap = loadOrder();
-    orderMap[activeCategory] = ids;
-    saveOrder(orderMap);
+    saveOrderIds(ids);
   }
 
   function gridItems() {
@@ -271,43 +278,15 @@
     endDrag();
   }
 
-  function renderNav() {
-    navEl.innerHTML = "";
-    categories.forEach((cat) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "sidebar__item" + (cat.id === activeCategory ? " is-active" : "");
-      btn.title = cat.name;
-      btn.setAttribute("aria-label", cat.name);
-      btn.setAttribute("aria-pressed", cat.id === activeCategory ? "true" : "false");
-      btn.dataset.category = cat.id;
-
-      const glyph = document.createElement("span");
-      glyph.className = "sidebar__glyph";
-      glyph.textContent = cat.glyph || glyphFor(cat.name);
-      btn.appendChild(glyph);
-
-      btn.addEventListener("click", () => {
-        if (drag?.active) return;
-        activeCategory = cat.id;
-        renderNav();
-        renderLinks();
-      });
-
-      navEl.appendChild(btn);
-    });
-  }
-
   function renderLinks() {
     endDrag();
 
-    const filtered = linksForCategory(activeCategory);
-    const cat = categories.find((c) => c.id === activeCategory);
-    titleEl.textContent = cat?.name || activeCategory;
-    hintEl.textContent = filtered.length ? `${filtered.length} 个快捷入口` : "暂无链接";
+    const items = orderedLinks();
+    titleEl.textContent = "常用";
+    hintEl.textContent = items.length ? `${items.length} 个快捷入口` : "暂无链接";
 
     gridEl.innerHTML = "";
-    filtered.forEach((item) => {
+    items.forEach((item) => {
       const li = document.createElement("li");
       li.dataset.id = item.id;
       li.className = "links__item";
@@ -371,7 +350,6 @@
   window.addEventListener("pointercancel", onPointerUp);
 
   tick();
-  renderNav();
   renderLinks();
   setInterval(tick, 1000);
 })();

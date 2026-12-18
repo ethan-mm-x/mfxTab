@@ -9,7 +9,7 @@ v1 定位是可用的脚手架，不是完整 iTab 复刻。
 - 覆盖 Chrome 新标签页（`chrome_url_overrides.newtab`）
 - 大号时钟与中文日期
 - 百度搜索（支持直接输入网址跳转）
-- 左侧分类切换 + 快捷链接网格
+- 快捷链接网格（可拖拽排序）
 - 天气 / 倒计时 / 备忘占位卡片
 - 壁纸全屏背景 + 粉米色轻玻璃 UI
 - 静态 HTML / CSS / JS，无构建步骤，可直接加载
@@ -46,7 +46,7 @@ mfxTab/
 
 无需安装依赖。用编辑器改 HTML / CSS / JS，在 `chrome://extensions` 刷新扩展后验证即可。
 
-自定义快捷链接：编辑 `js/data.js` 中的 `MFXTAB_CATEGORIES` 与 `MFXTAB_LINKS`。
+自定义快捷链接：编辑 `js/data.js` 中的 `MFXTAB_LINKS`。
 
 ## 许可
 
