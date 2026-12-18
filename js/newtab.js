@@ -15,6 +15,8 @@
 
   const links = window.MFXTAB_LINKS || [];
   let suppressClick = false;
+  /** @type {HTMLElement | null} */
+  let linkMenuEl = null;
 
   /** @type {null | {
    *   item: HTMLElement,
@@ -53,12 +55,19 @@
     return text.slice(0, 1);
   }
 
-  function loadOrderIds() {
+  function readLinkStore() {
     try {
       const raw = localStorage.getItem(ORDER_KEY);
-      if (!raw) return [];
+      if (!raw) return { order: [], removed: [] };
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed?.order)) return parsed.order;
+      if (Array.isArray(parsed?.order)) {
+        return {
+          order: parsed.order.filter((id) => typeof id === "string"),
+          removed: Array.isArray(parsed.removed)
+            ? parsed.removed.filter((id) => typeof id === "string")
+            : [],
+        };
+      }
       // 兼容旧版按分类存储的顺序
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         const merged = [];
@@ -72,16 +81,23 @@
             }
           });
         });
-        return merged;
+        return { order: merged, removed: [] };
       }
-      return [];
+      return { order: [], removed: [] };
     } catch {
-      return [];
+      return { order: [], removed: [] };
     }
   }
 
-  function saveOrderIds(ids) {
-    localStorage.setItem(ORDER_KEY, JSON.stringify({ order: ids }));
+  function writeLinkStore(partial) {
+    const current = readLinkStore();
+    localStorage.setItem(
+      ORDER_KEY,
+      JSON.stringify({
+        order: partial.order !== undefined ? partial.order : current.order,
+        removed: partial.removed !== undefined ? partial.removed : current.removed,
+      })
+    );
   }
 
   function sortByOrder(items, orderIds) {
@@ -97,14 +113,64 @@
   }
 
   function orderedLinks() {
-    return sortByOrder(links, loadOrderIds());
+    const { order, removed } = readLinkStore();
+    const removedSet = new Set(removed);
+    const visible = links.filter((item) => !removedSet.has(item.id));
+    return sortByOrder(visible, order);
   }
 
   function persistCurrentOrder() {
     const ids = Array.from(gridEl.children)
       .map((li) => li.dataset.id)
       .filter(Boolean);
-    saveOrderIds(ids);
+    writeLinkStore({ order: ids });
+  }
+
+  function removeLink(linkId) {
+    const store = readLinkStore();
+    const removed = store.removed.includes(linkId)
+      ? store.removed
+      : store.removed.concat(linkId);
+    const order = store.order.filter((id) => id !== linkId);
+    writeLinkStore({ order, removed });
+    closeLinkMenu();
+    renderLinks();
+  }
+
+  function closeLinkMenu() {
+    if (linkMenuEl) {
+      linkMenuEl.remove();
+      linkMenuEl = null;
+    }
+  }
+
+  function openLinkMenu(linkId, clientX, clientY) {
+    closeLinkMenu();
+    const link = links.find((item) => item.id === linkId);
+    if (!link) return;
+
+    linkMenuEl = document.createElement("div");
+    linkMenuEl.className = "ctx-menu";
+    linkMenuEl.setAttribute("role", "menu");
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ctx-menu__item is-danger";
+    btn.textContent = "删除";
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      removeLink(linkId);
+    });
+    linkMenuEl.appendChild(btn);
+
+    linkMenuEl.style.left = "0px";
+    linkMenuEl.style.top = "0px";
+    document.body.appendChild(linkMenuEl);
+    const rect = linkMenuEl.getBoundingClientRect();
+    const left = Math.min(clientX, window.innerWidth - rect.width - 8);
+    const top = Math.min(clientY, window.innerHeight - rect.height - 8);
+    linkMenuEl.style.left = `${Math.max(8, left)}px`;
+    linkMenuEl.style.top = `${Math.max(8, top)}px`;
   }
 
   function gridItems() {
@@ -280,6 +346,7 @@
 
   function renderLinks() {
     endDrag();
+    closeLinkMenu();
 
     const items = orderedLinks();
     titleEl.textContent = "常用";
@@ -343,6 +410,25 @@
       const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
       window.location.href = href;
     }
+  });
+
+  gridEl.addEventListener("contextmenu", (event) => {
+    const item =
+      event.target instanceof Element ? event.target.closest(".links__item") : null;
+    if (!item || !gridEl.contains(item)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openLinkMenu(item.dataset.id, event.clientX, event.clientY);
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (!linkMenuEl) return;
+    if (event.target instanceof Node && linkMenuEl.contains(event.target)) return;
+    closeLinkMenu();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeLinkMenu();
   });
 
   window.addEventListener("pointermove", onPointerMove, { passive: false });
