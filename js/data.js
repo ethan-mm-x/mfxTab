@@ -59,6 +59,20 @@ window.MFXTAB_LINKS = [
     color: ["#ffe0d4", "#ea4335"],
   },
   {
+    id: "mail163",
+    name: "163邮箱",
+    url: "https://mail.163.com/",
+    icon: "icons/sites/mail163.png",
+    color: ["#ffd0d0", "#d32f2f"],
+  },
+  {
+    id: "qqmail",
+    name: "QQ邮箱",
+    url: "https://mail.qq.com/",
+    icon: "icons/sites/qqmail.png",
+    color: ["#dce8ff", "#12b7f5"],
+  },
+  {
     id: "github",
     name: "GitHub",
     url: "https://github.com/",
