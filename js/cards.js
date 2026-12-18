@@ -13,6 +13,9 @@
   /** 下班倒计时固定 4×2：主计时 + 底栏两格 */
   const WORKDAY_SIZES = ["4x2"];
   const DEFAULT_WORKDAY_SIZE = "4x2";
+  /** 待办固定 3×2：清单 + 底栏输入 */
+  const TODO_SIZES = ["3x2"];
+  const DEFAULT_TODO_SIZE = "3x2";
   /** 新增卡片默认类型；后续可在菜单一级扩展类型选择 */
   const DEFAULT_NEW_TYPE = "blank";
   const TYPES = [
@@ -20,6 +23,7 @@
     { id: "weather", title: "天气", body: "城市天气 · 即将接入" },
     { id: "countdown", title: "倒计时", body: "距离下一件事" },
     { id: "workday", title: "下班", body: "下班倒计时 · 发薪 · 周五" },
+    { id: "todo", title: "待办", body: "清单 · 日期 · 优先级" },
     { id: "hotsearch", title: "热搜", body: "百度 · 微博 · 抖音" },
     { id: "memo", title: "备忘", body: "随手记一点想法" },
   ];
@@ -85,12 +89,15 @@
     if (typeof raw.id !== "string" || !raw.id) return null;
     if (!isValidType(raw.type) || !isValidSize(raw.size)) return null;
     let size = raw.size;
-    // 倒计时固定 2x2；热搜固定 3x2；下班固定 4x2
+    // 倒计时固定 2x2；热搜/待办固定 3x2；下班固定 4x2
     if (raw.type === "countdown" && size !== DEFAULT_COUNTDOWN_SIZE) {
       size = DEFAULT_COUNTDOWN_SIZE;
     }
     if (raw.type === "hotsearch" && size !== DEFAULT_HOTSEARCH_SIZE) {
       size = DEFAULT_HOTSEARCH_SIZE;
+    }
+    if (raw.type === "todo" && size !== DEFAULT_TODO_SIZE) {
+      size = DEFAULT_TODO_SIZE;
     }
     if (raw.type === "workday" && size !== DEFAULT_WORKDAY_SIZE) {
       size = DEFAULT_WORKDAY_SIZE;
@@ -235,6 +242,18 @@
         renderBoard();
       })
     );
+    menu.appendChild(
+      makeMenuButton("新增待办", () => {
+        cards.push({
+          id: uid(),
+          type: "todo",
+          size: DEFAULT_TODO_SIZE,
+        });
+        saveCards(cards);
+        closeMenu();
+        renderBoard();
+      })
+    );
     placeMenu(menuAnchor.x, menuAnchor.y);
   }
 
@@ -242,6 +261,7 @@
     if (type === "countdown") return COUNTDOWN_SIZES;
     if (type === "hotsearch") return HOTSEARCH_SIZES;
     if (type === "workday") return WORKDAY_SIZES;
+    if (type === "todo") return TODO_SIZES;
     return SIZES;
   }
 
@@ -284,7 +304,8 @@
     if (
       card.type !== "countdown" &&
       card.type !== "hotsearch" &&
-      card.type !== "workday"
+      card.type !== "workday" &&
+      card.type !== "todo"
     ) {
       menuEl.appendChild(makeMenuLabel("调整尺寸"));
       sizesForType(card.type).forEach((size) => {
@@ -445,7 +466,9 @@
       if (drag) return;
       if (
         event.target instanceof Element &&
-        event.target.closest("a, button, .hotsearch-tabs")
+        event.target.closest(
+          "a, button, input, label, textarea, select, .hotsearch-tabs, .todo-card"
+        )
       ) {
         return;
       }
@@ -836,9 +859,276 @@
     }
   }
 
+  function todoApi() {
+    return window.MFXTAB_todo || null;
+  }
+
+  function refreshAllTodoCards() {
+    boardEl.querySelectorAll('.card[data-type="todo"]').forEach((article) => {
+      const listEl = article.querySelector(".todo-list");
+      if (listEl) renderTodoList(listEl);
+    });
+  }
+
+  function renderTodoList(listEl) {
+    const api = todoApi();
+    listEl.innerHTML = "";
+    if (!api || typeof api.listVisible !== "function") {
+      const empty = document.createElement("li");
+      empty.className = "todo-empty";
+      empty.textContent = "待办模块未加载";
+      listEl.appendChild(empty);
+      return;
+    }
+
+    const items = api.listVisible();
+    if (!items.length) {
+      const empty = document.createElement("li");
+      empty.className = "todo-empty";
+      empty.textContent = "暂无待办";
+      listEl.appendChild(empty);
+      return;
+    }
+
+    items.forEach((item) => {
+      const row = document.createElement("li");
+      row.className = "todo-row" + (item.done ? " is-done" : "");
+      row.dataset.id = item.id;
+
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.className = "todo-row__check";
+      check.checked = item.done;
+      check.setAttribute("aria-label", "完成");
+      check.addEventListener("change", (event) => {
+        event.stopPropagation();
+        api.toggle(item.id);
+        refreshAllTodoCards();
+      });
+
+      const body = document.createElement("div");
+      body.className = "todo-row__body";
+
+      const text = document.createElement("span");
+      text.className = "todo-row__text";
+      text.textContent = item.text;
+
+      const meta = document.createElement("div");
+      meta.className = "todo-row__meta";
+
+      if (item.priority && item.priority !== "medium") {
+        const badge = document.createElement("span");
+        badge.className = `todo-badge is-${item.priority}`;
+        badge.textContent = item.priority === "high" ? "高" : "低";
+        meta.appendChild(badge);
+      }
+
+      const dueInfo =
+        typeof api.formatDue === "function" ? api.formatDue(item.due) : null;
+      if (dueInfo) {
+        const due = document.createElement("span");
+        due.className =
+          "todo-due" + (dueInfo.overdue ? " is-overdue" : "");
+        due.textContent = dueInfo.text;
+        meta.appendChild(due);
+      }
+
+      body.append(text);
+      if (meta.childNodes.length) body.appendChild(meta);
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "todo-row__remove";
+      removeBtn.setAttribute("aria-label", "删除");
+      removeBtn.textContent = "×";
+      removeBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        api.remove(item.id);
+        refreshAllTodoCards();
+      });
+
+      row.append(check, body, removeBtn);
+      listEl.appendChild(row);
+    });
+  }
+
+  /** @type {HTMLElement | null} */
+  let todoOverlay = null;
+
+  function closeTodoDialog() {
+    if (!todoOverlay) return;
+    todoOverlay.remove();
+    todoOverlay = null;
+  }
+
+  function openTodoDialog() {
+    const api = todoApi();
+    if (!api || typeof api.add !== "function") return;
+    closeTodoDialog();
+    closeMenu();
+
+    const overlay = document.createElement("div");
+    overlay.className = "todo-overlay";
+
+    const dialog = document.createElement("div");
+    dialog.className = "todo-dialog";
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-labelledby", "todo-dialog-title");
+
+    const head = document.createElement("div");
+    head.className = "todo-dialog__head";
+
+    const title = document.createElement("h3");
+    title.id = "todo-dialog-title";
+    title.className = "todo-dialog__title";
+    title.textContent = "新增待办";
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "todo-dialog__close";
+    closeBtn.setAttribute("aria-label", "关闭");
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", () => closeTodoDialog());
+    head.append(title, closeBtn);
+
+    const form = document.createElement("form");
+    form.className = "todo-dialog__form";
+
+    const textLabel = document.createElement("label");
+    textLabel.className = "todo-field";
+    const textCaption = document.createElement("span");
+    textCaption.className = "todo-field__label";
+    textCaption.textContent = "事件";
+    const textInput = document.createElement("input");
+    textInput.type = "text";
+    textInput.className = "todo-field__input";
+    textInput.placeholder = "要做什么？";
+    textInput.autocomplete = "off";
+    textInput.maxLength = 120;
+    textInput.required = true;
+    textLabel.append(textCaption, textInput);
+
+    const dueLabel = document.createElement("label");
+    dueLabel.className = "todo-field";
+    const dueCaption = document.createElement("span");
+    dueCaption.className = "todo-field__label";
+    dueCaption.textContent = "时间";
+    const dueInput = document.createElement("input");
+    dueInput.type = "date";
+    dueInput.className = "todo-field__input todo-field__input--date";
+    dueLabel.append(dueCaption, dueInput);
+
+    const priorityRow = document.createElement("div");
+    priorityRow.className = "todo-field";
+    const priorityCaption = document.createElement("span");
+    priorityCaption.className = "todo-field__label";
+    priorityCaption.textContent = "优先级";
+    const priorityGroup = document.createElement("div");
+    priorityGroup.className = "todo-priority-group";
+    priorityGroup.setAttribute("role", "group");
+    priorityGroup.setAttribute("aria-label", "优先级");
+
+    let selectedPriority = "medium";
+    const priorityOptions = [
+      { id: "low", label: "低" },
+      { id: "medium", label: "中" },
+      { id: "high", label: "高" },
+    ];
+
+    function syncPriorityButtons() {
+      priorityGroup.querySelectorAll(".todo-priority-btn").forEach((btn) => {
+        const on = btn.dataset.priority === selectedPriority;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+
+    priorityOptions.forEach((opt) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "todo-priority-btn";
+      btn.dataset.priority = opt.id;
+      btn.textContent = opt.label;
+      btn.addEventListener("click", (event) => {
+        event.preventDefault();
+        selectedPriority = opt.id;
+        syncPriorityButtons();
+      });
+      priorityGroup.appendChild(btn);
+    });
+    syncPriorityButtons();
+    priorityRow.append(priorityCaption, priorityGroup);
+
+    const actions = document.createElement("div");
+    actions.className = "todo-dialog__actions";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "todo-dialog__btn";
+    cancelBtn.textContent = "取消";
+    cancelBtn.addEventListener("click", () => closeTodoDialog());
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.className = "todo-dialog__btn is-primary";
+    saveBtn.textContent = "添加";
+    actions.append(cancelBtn, saveBtn);
+
+    form.append(textLabel, dueLabel, priorityRow, actions);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = textInput.value.trim();
+      if (!text) {
+        textInput.focus();
+        return;
+      }
+      const due = dueInput.value || null;
+      api.add({ text, priority: selectedPriority, due });
+      closeTodoDialog();
+      refreshAllTodoCards();
+    });
+
+    dialog.append(head, form);
+    overlay.appendChild(dialog);
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) closeTodoDialog();
+    });
+
+    document.body.appendChild(overlay);
+    todoOverlay = overlay;
+    textInput.focus();
+  }
+
+  function renderTodoBody(article) {
+    const wrap = document.createElement("div");
+    wrap.className = "todo-card";
+
+    const list = document.createElement("ul");
+    list.className = "todo-list";
+
+    const footer = document.createElement("div");
+    footer.className = "todo-footer";
+
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "todo-add-btn";
+    addBtn.setAttribute("aria-label", "新增待办");
+    addBtn.title = "新增待办";
+    addBtn.textContent = "+";
+    addBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      openTodoDialog();
+    });
+
+    footer.appendChild(addBtn);
+    wrap.append(list, footer);
+    article.appendChild(wrap);
+    renderTodoList(list);
+  }
+
   function renderBoard() {
     endDrag();
     closeMenu();
+    closeTodoDialog();
     stopWorkdayTimer();
     stopWorkdayPetTimer();
     boardEl.innerHTML = "";
@@ -850,6 +1140,7 @@
       if (card.type === "countdown") extraClass = " card--countdown";
       else if (card.type === "hotsearch") extraClass = " card--hotsearch";
       else if (card.type === "workday") extraClass = " card--workday";
+      else if (card.type === "todo") extraClass = " card--todo";
       article.className = "card" + extraClass;
       article.dataset.id = card.id;
       article.dataset.type = card.type;
@@ -867,6 +1158,8 @@
         renderHotsearchBody(article);
       } else if (card.type === "workday") {
         renderWorkdayBody(article);
+      } else if (card.type === "todo") {
+        renderTodoBody(article);
       } else {
         const body = document.createElement("p");
         body.className = "card__body";
@@ -917,7 +1210,10 @@
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeMenu();
+    if (event.key === "Escape") {
+      closeMenu();
+      closeTodoDialog();
+    }
   });
 
   window.addEventListener("pointermove", onPointerMove, { passive: false });
