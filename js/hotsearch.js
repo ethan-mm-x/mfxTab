@@ -10,6 +10,7 @@
     { id: "baidu", label: "百度" },
     { id: "weibo", label: "微博" },
     { id: "douyin", label: "抖音" },
+    { id: "github", label: "GitHub" },
   ];
 
   /** @type {Record<string, { fetchedAt: number; items: ReturnType<typeof normalizeItem>[] }>} */
@@ -45,7 +46,14 @@
 
   function normalizeItem(raw, index) {
     if (!raw || typeof raw !== "object") return null;
-    const title = typeof raw.title === "string" ? raw.title.trim() : "";
+    let title = typeof raw.title === "string" ? raw.title.trim() : "";
+    const owner = typeof raw.owner === "string" ? raw.owner.trim() : "";
+    const repo = typeof raw.repo === "string" ? raw.repo.trim() : "";
+    if (owner && repo) {
+      title = `${owner}/${repo}`;
+    } else if (owner && title) {
+      title = `${owner}/${title}`;
+    }
     if (!title) return null;
 
     const url =
@@ -53,8 +61,11 @@
       (typeof raw.mobileUrl === "string" && raw.mobileUrl) ||
       "";
 
+    const desc = typeof raw.desc === "string" ? raw.desc.trim() : "";
+
     let hot = parseHot(raw.hot);
     if (hot == null) hot = parseHot(raw.hotValue);
+    if (hot == null) hot = parseHot(raw.stars);
     if (hot == null && typeof raw.desc === "string") {
       // 避免把长描述误当成热度；只认短数字串
       if (raw.desc.length <= 16) hot = parseHot(raw.desc);
@@ -63,6 +74,7 @@
     return {
       rank: index + 1,
       title,
+      desc,
       hot,
       url,
     };
@@ -124,7 +136,7 @@
 
   /**
    * @param {string} sourceId
-   * @returns {Promise<{ items: { rank: number; title: string; hot: number|null; url: string }[]; fromCache: boolean }>}
+   * @returns {Promise<{ items: { rank: number; title: string; desc: string; hot: number|null; url: string }[]; fromCache: boolean }>}
    */
   async function fetchSource(sourceId) {
     if (!isValidSource(sourceId)) {

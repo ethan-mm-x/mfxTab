@@ -51,7 +51,7 @@
     { id: "countdown", title: "倒计时", body: "距离下一件事" },
     { id: "workday", title: "下班", body: "下班倒计时 · 发薪 · 周五" },
     { id: "todo", title: "待办", body: "清单 · 日期 · 优先级" },
-    { id: "hotsearch", title: "热搜", body: "百度 · 微博 · 抖音" },
+    { id: "hotsearch", title: "热搜", body: "百度 · 微博 · 抖音 · GitHub" },
     { id: "memo", title: "备忘", body: "随手记一点想法" },
     {
       id: "warp",
@@ -787,6 +787,20 @@
     statusEl.textContent = text || "";
   }
 
+  /** 热搜链接强制开 Chrome 标签，避开本机 GitHub PWA / 应用劫持 */
+  function openHotsearchUrl(url) {
+    if (!url) return;
+    if (
+      typeof chrome !== "undefined" &&
+      chrome.tabs &&
+      typeof chrome.tabs.create === "function"
+    ) {
+      chrome.tabs.create({ url });
+      return;
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
   function renderHotsearchList(listEl, items, formatHot) {
     listEl.innerHTML = "";
     items.forEach((item) => {
@@ -801,11 +815,23 @@
       const title = document.createElement(item.url ? "a" : "span");
       title.className = "hotsearch-row__title";
       title.textContent = item.title;
-      title.title = item.title;
+      title.title =
+        item.desc && typeof item.desc === "string" && item.desc
+          ? item.desc
+          : item.title;
       if (item.url) {
         title.href = item.url;
         title.target = "_blank";
         title.rel = "noopener noreferrer";
+        title.addEventListener("click", (event) => {
+          if (event.defaultPrevented) return;
+          if (event.button !== 0) return;
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+          }
+          event.preventDefault();
+          openHotsearchUrl(item.url);
+        });
       }
 
       const hot = document.createElement("span");
@@ -864,6 +890,7 @@
             { id: "baidu", label: "百度" },
             { id: "weibo", label: "微博" },
             { id: "douyin", label: "抖音" },
+            { id: "github", label: "GitHub" },
           ];
 
     if (!api || !api.isValidSource(hotsearchSource)) {
