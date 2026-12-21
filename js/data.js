@@ -82,7 +82,7 @@ window.MFXTAB_LINKS = [
   {
     id: "zhihu",
     name: "知乎",
-    url: "https://www.zhihu.com/follow",
+    url: "https://www.zhihu.com/",
     icon: "icons/sites/zhihu.png",
     color: ["#1e80ff", "#0066ff"],
   },
