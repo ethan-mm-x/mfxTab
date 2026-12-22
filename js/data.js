@@ -52,6 +52,13 @@ window.MFXTAB_LINKS = [
     color: ["#dce8ff", "#4d6bfe"],
   },
   {
+    id: "botmarket",
+    name: "bot市场",
+    url: "https://grok.com/marketplace",
+    icon: "icons/sites/botmarket.png",
+    color: ["#e8e8e8", "#050505"],
+  },
+  {
     id: "gmail",
     name: "谷歌邮箱",
     url: "https://mail.google.com/",
