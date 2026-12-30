@@ -714,6 +714,11 @@ body.is-link-dragging .link-tile {
   grid-row: span 2;
 }
 
+.card[data-size="8x5"] {
+  grid-column: 1 / -1;
+  grid-row: span 5;
+}
+
 .card.is-flipping {
   z-index: 1;
   pointer-events: none;
@@ -839,6 +844,123 @@ body.is-card-dragging {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.card--skill {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  cursor: default;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.card--skill .card__title {
+  margin-bottom: 8px;
+  cursor: grab;
+}
+
+.skill-note {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.skill-note__head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.skill-note__lead {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #111;
+  color: #f4f4f4;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.skill-note__lead strong {
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.skill-note__tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.skill-note__tab {
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.skill-note__tab:hover {
+  color: #2f2935;
+  background: rgba(255, 250, 246, 0.55);
+}
+
+.skill-note__tab.is-active {
+  color: #2f2935;
+  background: rgba(255, 250, 246, 0.86);
+  border-color: rgba(90, 70, 80, 0.12);
+}
+
+.skill-note__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.skill-note__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skill-note__item {
+  display: grid;
+  grid-template-columns: 11.2em minmax(0, 1fr);
+  gap: 8px 10px;
+  align-items: baseline;
+}
+
+.skill-note__name {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2f2935;
+}
+
+.skill-note__text {
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #3a3340;
+}
+
+.skill-note__empty {
+  margin: 0;
+  color: var(--ink-muted);
 }
 
 .warp-launch-btn {
@@ -1843,6 +1965,11 @@ a.hotsearch-row__title:hover {
 
   .card-board {
     --board-cell: 80px;
+  }
+
+  .skill-note__item {
+    grid-template-columns: 1fr;
+    gap: 2px;
   }
 }
 

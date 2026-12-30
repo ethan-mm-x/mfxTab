@@ -7,9 +7,10 @@
     { id: "daily", name: "日常", key: "1" },
     { id: "news", name: "资讯", key: "2" },
     { id: "scripts", name: "脚本", key: "3" },
+    { id: "skills", name: "skill", key: "4" },
   ];
   const DRAG_THRESHOLD = 6;
-  const SIZES = ["1x1", "1x2", "2x1", "2x2", "2x3", "3x2", "4x2"];
+  const SIZES = ["1x1", "1x2", "2x1", "2x2", "2x3", "3x2", "4x2", "8x5"];
   /** 倒计时固定 2×2：与快捷链接同一套单元格，约等于四个链接位 */
   const COUNTDOWN_SIZES = ["2x2"];
   const DEFAULT_COUNTDOWN_SIZE = "2x2";
@@ -25,6 +26,17 @@
   /** Warp 脚本列表卡固定 3×2 */
   const WARP_SIZES = ["3x2"];
   const DEFAULT_WARP_SIZE = "3x2";
+  /** skill 笔记卡固定铺满工作区，高度留给清单滚动 */
+  const SKILL_SIZES = ["8x5"];
+  const DEFAULT_SKILL_SIZE = "8x5";
+  const FIXED_SIZE_TYPES = new Set([
+    "countdown",
+    "hotsearch",
+    "workday",
+    "todo",
+    "warp",
+    "skill",
+  ]);
   /** 脚本工作区启动项：左名右按钮；tabConfig 对应 ~/.warp/tab_configs/<id>.toml */
   const WARP_SCRIPTS = [
     {
@@ -48,10 +60,13 @@
       title: "脚本",
       body: "在 Warp 中运行本地脚本",
     },
+    { id: "skill", title: "skill", body: "Matt skill 日常笔记" },
   ];
   let menuAnchor = { x: 0, y: 0 };
   /** 热搜当前平台（刷新默认百度，不落盘） */
   let hotsearchSource = "baidu";
+  /** skill 笔记当前分组（刷新默认常用，不落盘） */
+  let skillNoteTab = 0;
   /** @type {WeakMap<HTMLElement, number>} */
   const hotsearchTokens = new WeakMap();
   /** @type {number|null} */
@@ -98,6 +113,10 @@
     return [{ id: "c_warp", type: "warp", size: DEFAULT_WARP_SIZE }];
   }
 
+  function defaultSkillCards() {
+    return [{ id: "c_skill", type: "skill", size: DEFAULT_SKILL_SIZE }];
+  }
+
   function defaultDailyCards() {
     return [
       { id: "c_weather", type: "weather", size: "1x1" },
@@ -115,6 +134,7 @@
   function defaultCardsFor(workspaceId) {
     if (workspaceId === "scripts") return defaultScriptsCards();
     if (workspaceId === "news") return defaultNewsCards();
+    if (workspaceId === "skills") return defaultSkillCards();
     return defaultDailyCards();
   }
 
@@ -147,6 +167,9 @@
     if (raw.type === "warp" && size !== DEFAULT_WARP_SIZE) {
       size = DEFAULT_WARP_SIZE;
     }
+    if (raw.type === "skill" && size !== DEFAULT_SKILL_SIZE) {
+      size = DEFAULT_SKILL_SIZE;
+    }
     return { id: raw.id, type: raw.type, size };
   }
 
@@ -165,10 +188,11 @@
   function migrateLegacyCards(list) {
     const cleaned = cleanCardList(list);
     const daily = cleaned.filter(
-      (c) => c.type !== "hotsearch" && c.type !== "warp"
+      (c) => c.type !== "hotsearch" && c.type !== "warp" && c.type !== "skill"
     );
     const news = cleaned.filter((c) => c.type === "hotsearch");
     const scripts = cleaned.filter((c) => c.type === "warp");
+    const skills = cleaned.filter((c) => c.type === "skill");
     return [
       {
         id: "daily",
@@ -184,6 +208,11 @@
         id: "scripts",
         name: "脚本",
         cards: scripts.length ? scripts : defaultScriptsCards(),
+      },
+      {
+        id: "skills",
+        name: "skill",
+        cards: skills.length ? skills : defaultSkillCards(),
       },
     ];
   }
@@ -466,6 +495,7 @@
     if (type === "workday") return WORKDAY_SIZES;
     if (type === "todo") return TODO_SIZES;
     if (type === "warp") return WARP_SIZES;
+    if (type === "skill") return SKILL_SIZES;
     return SIZES;
   }
 
@@ -505,13 +535,7 @@
     menuEl.className = "ctx-menu";
     menuEl.setAttribute("role", "menu");
 
-    if (
-      card.type !== "countdown" &&
-      card.type !== "hotsearch" &&
-      card.type !== "workday" &&
-      card.type !== "todo" &&
-      card.type !== "warp"
-    ) {
+    if (!FIXED_SIZE_TYPES.has(card.type)) {
       menuEl.appendChild(makeMenuLabel("调整尺寸"));
       sizesForType(card.type).forEach((size) => {
         const label = size === card.size ? `${size} · 当前` : size;
@@ -672,7 +696,7 @@
       if (
         event.target instanceof Element &&
         event.target.closest(
-          "a, button, input, label, textarea, select, .hotsearch-tabs, .todo-card"
+          "a, button, input, label, textarea, select, .hotsearch-tabs, .todo-card, .skill-note"
         )
       ) {
         return;
@@ -1674,6 +1698,108 @@
     article.appendChild(wrap);
   }
 
+  function skillNoteData() {
+    const note = window.MFXTAB_SKILL_NOTE;
+    if (!note || typeof note !== "object") return null;
+    return note;
+  }
+
+  function skillNoteSections(note) {
+    return (Array.isArray(note?.sections) ? note.sections : []).filter(
+      (section) => section && Array.isArray(section.items) && section.items.length
+    );
+  }
+
+  function renderSkillList(list, section) {
+    list.innerHTML = "";
+    (section?.items || []).forEach((item) => {
+      if (!item || !item.name) return;
+      const row = document.createElement("li");
+      row.className = "skill-note__item";
+      const name = document.createElement("code");
+      name.className = "skill-note__name";
+      name.textContent = item.name;
+      const text = document.createElement("span");
+      text.className = "skill-note__text";
+      text.textContent = item.text || "";
+      row.append(name, text);
+      list.appendChild(row);
+    });
+  }
+
+  function renderSkillBody(article) {
+    const note = skillNoteData();
+    const wrap = document.createElement("div");
+    wrap.className = "skill-note";
+
+    if (!note) {
+      const empty = document.createElement("p");
+      empty.className = "skill-note__empty";
+      empty.textContent = "笔记还没加载上";
+      wrap.appendChild(empty);
+      article.appendChild(wrap);
+      return;
+    }
+
+    const sections = skillNoteSections(note);
+    if (skillNoteTab >= sections.length) skillNoteTab = 0;
+
+    const head = document.createElement("div");
+    head.className = "skill-note__head";
+
+    if (note.lead && note.lead.name) {
+      const lead = document.createElement("p");
+      lead.className = "skill-note__lead";
+      const name = document.createElement("strong");
+      name.textContent = note.lead.name;
+      lead.appendChild(name);
+      if (note.lead.text) {
+        lead.appendChild(document.createTextNode(" " + note.lead.text));
+      }
+      head.appendChild(lead);
+    }
+
+    const tabs = document.createElement("div");
+    tabs.className = "skill-note__tabs";
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "skill 分组");
+
+    const body = document.createElement("div");
+    body.className = "skill-note__body";
+    const list = document.createElement("ul");
+    list.className = "skill-note__list";
+    body.appendChild(list);
+
+    function syncTabs() {
+      Array.from(tabs.children).forEach((btn, index) => {
+        const active = index === skillNoteTab;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      renderSkillList(list, sections[skillNoteTab]);
+      body.scrollTop = 0;
+    }
+
+    sections.forEach((section, index) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "skill-note__tab";
+      btn.setAttribute("role", "tab");
+      btn.textContent = section.title || `分组 ${index + 1}`;
+      btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        skillNoteTab = index;
+        syncTabs();
+      });
+      tabs.appendChild(btn);
+    });
+
+    if (sections.length) head.appendChild(tabs);
+    wrap.append(head, body);
+    syncTabs();
+    article.appendChild(wrap);
+  }
+
   function renderBoard() {
     endDrag();
     closeMenu();
@@ -1691,6 +1817,7 @@
       else if (card.type === "workday") extraClass = " card--workday";
       else if (card.type === "todo") extraClass = " card--todo";
       else if (card.type === "warp") extraClass = " card--warp";
+      else if (card.type === "skill") extraClass = " card--skill";
       article.className = "card" + extraClass;
       article.dataset.id = card.id;
       article.dataset.type = card.type;
@@ -1712,6 +1839,8 @@
         renderTodoBody(article);
       } else if (card.type === "warp") {
         renderWarpBody(article);
+      } else if (card.type === "skill") {
+        renderSkillBody(article);
       } else {
         const body = document.createElement("p");
         body.className = "card__body";
@@ -1768,19 +1897,16 @@
       return;
     }
 
-    // ⌥1 / ⌥2 / ⌥3 切换工作区（避开浏览器 ⌘1 切标签）；输入框内不拦截
-    if (
-      event.altKey &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.shiftKey &&
-      (event.key === "1" ||
-        event.key === "2" ||
-        event.key === "3" ||
-        event.code === "Digit1" ||
-        event.code === "Digit2" ||
-        event.code === "Digit3")
-    ) {
+    // ⌥1–⌥4 切换工作区（避开浏览器 ⌘1 切标签）；输入框内不拦截
+    if (event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+      const keys = WORKSPACE_META.map((w) => w.key);
+      const digit = /^Digit([1-9])$/.exec(event.code);
+      const key = keys.includes(event.key)
+        ? event.key
+        : digit && keys.includes(digit[1])
+          ? digit[1]
+          : "";
+      if (!key) return;
       const target = event.target;
       if (
         target instanceof Element &&
@@ -1788,16 +1914,6 @@
       ) {
         return;
       }
-      const key =
-        event.key === "1" || event.key === "2" || event.key === "3"
-          ? event.key
-          : event.code === "Digit1"
-            ? "1"
-            : event.code === "Digit2"
-              ? "2"
-              : event.code === "Digit3"
-                ? "3"
-                : "";
       const meta = WORKSPACE_META.find((w) => w.key === key);
       if (!meta) return;
       event.preventDefault();
